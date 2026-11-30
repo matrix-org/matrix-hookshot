@@ -166,7 +166,7 @@ listeners:
 
 #clientIntegrationApi:
 #  # (Optional) Allow clients to interact directly with service bot integrations. Disabled by default.
-#  enable: false
+#  enabled: false
 
 #widgets:
 #  # (Optional) EXPERIMENTAL support for complimentary widgets
