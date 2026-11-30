@@ -46,7 +46,7 @@ describe("Appservice to-device delivery", () => {
     testEnv = await E2ETestEnv.createTestEnv({
       matrixLocalparts: ["user"],
       config: {
-        clientIntegrationApi: { enable: true },
+        clientIntegrationApi: { enabled: true },
         serviceBots: [
           {
             localpart: "hookshot_openproject",

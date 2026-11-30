@@ -13,19 +13,19 @@ describe("Config/BridgeConfig", () => {
   describe("client integration API", () => {
     it("defaults to disabled and accepts explicit boolean values", () => {
       expect(
-        new BridgeConfig(DefaultConfigRoot).clientIntegrationApi.enable,
+        new BridgeConfig(DefaultConfigRoot).clientIntegrationApi.enabled,
       ).toBe(false);
       expect(
         new BridgeConfig({
           ...DefaultConfigRoot,
-          clientIntegrationApi: { enable: true },
-        }).clientIntegrationApi.enable,
+          clientIntegrationApi: { enabled: true },
+        }).clientIntegrationApi.enabled,
       ).toBe(true);
       expect(
         new BridgeConfig({
           ...DefaultConfigRoot,
-          clientIntegrationApi: { enable: false },
-        }).clientIntegrationApi.enable,
+          clientIntegrationApi: { enabled: false },
+        }).clientIntegrationApi.enabled,
       ).toBe(false);
     });
 
@@ -34,14 +34,14 @@ describe("Config/BridgeConfig", () => {
         () =>
           new BridgeConfig({
             ...minimalConfig,
-            clientIntegrationApi: { enable: "true" as unknown as boolean },
+            clientIntegrationApi: { enabled: "true" as unknown as boolean },
           }),
-      ).toThrow("clientIntegrationApi.enable");
+      ).toThrow("clientIntegrationApi.enabled");
       expect(
         () =>
           new BridgeConfig({
             ...minimalConfig,
-            clientIntegrationApi: null as unknown as { enable: boolean },
+            clientIntegrationApi: null as unknown as { enabled: boolean },
           }),
       ).toThrow("clientIntegrationApi");
     });
