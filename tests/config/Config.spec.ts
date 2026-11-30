@@ -10,6 +10,42 @@ const minimalConfig = {
 };
 
 describe("Config/BridgeConfig", () => {
+  describe("client integration API", () => {
+    it("defaults to disabled and accepts explicit boolean values", () => {
+      expect(
+        new BridgeConfig(DefaultConfigRoot).clientIntegrationApi.enabled,
+      ).toBe(false);
+      expect(
+        new BridgeConfig({
+          ...DefaultConfigRoot,
+          clientIntegrationApi: { enabled: true },
+        }).clientIntegrationApi.enabled,
+      ).toBe(true);
+      expect(
+        new BridgeConfig({
+          ...DefaultConfigRoot,
+          clientIntegrationApi: { enabled: false },
+        }).clientIntegrationApi.enabled,
+      ).toBe(false);
+    });
+
+    it("rejects invalid settings", () => {
+      expect(
+        () =>
+          new BridgeConfig({
+            ...minimalConfig,
+            clientIntegrationApi: { enabled: "true" as unknown as boolean },
+          }),
+      ).toThrow("clientIntegrationApi.enabled");
+      expect(
+        () =>
+          new BridgeConfig({
+            ...minimalConfig,
+            clientIntegrationApi: null as unknown as { enabled: boolean },
+          }),
+      ).toThrow("clientIntegrationApi");
+    });
+  });
   describe("will handle the legacy queue.monolitihc option", () => {
     it("with no parameters", () => {
       const config = new BridgeConfig({
