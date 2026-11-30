@@ -50,7 +50,7 @@ describe("Appservice to-device delivery", () => {
           webhook: { secret: "test-secret" },
           baseUrl: "http://openproject.example/",
         },
-        clientIntegrationApi: { enable: true },
+        clientIntegrationApi: { enabled: true },
         serviceBots: [
           {
             localpart: "hookshot_openproject",
