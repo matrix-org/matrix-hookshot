@@ -118,7 +118,7 @@ export interface BridgeConfigChallengeHound {
 }
 
 export interface BridgeConfigClientIntegrationApiYAML {
-  enable?: boolean;
+  enabled?: boolean;
 }
 
 export interface BridgeConfigRoot {
@@ -216,7 +216,7 @@ export class BridgeConfig {
     "Allow clients to interact directly with service bot integrations. Disabled by default.",
     true,
   )
-  public readonly clientIntegrationApi: { enable: boolean };
+  public readonly clientIntegrationApi: { enabled: boolean };
   @configKey("EXPERIMENTAL support for complimentary widgets", true)
   public readonly widgets?: BridgeWidgetConfig;
   @configKey("Prometheus metrics support", true)
@@ -259,17 +259,17 @@ export class BridgeConfig {
     ) {
       throw new ConfigError("clientIntegrationApi", "must be an object.");
     }
-    const enableClientIntegration = configData.clientIntegrationApi?.enable;
+    const clientIntegrationEnabled = configData.clientIntegrationApi?.enabled;
     if (
-      enableClientIntegration !== undefined &&
-      typeof enableClientIntegration !== "boolean"
+      clientIntegrationEnabled !== undefined &&
+      typeof clientIntegrationEnabled !== "boolean"
     ) {
       throw new ConfigError(
-        "clientIntegrationApi.enable",
+        "clientIntegrationApi.enabled",
         "must be a boolean.",
       );
     }
-    this.clientIntegrationApi = { enable: enableClientIntegration ?? false };
+    this.clientIntegrationApi = { enabled: clientIntegrationEnabled ?? false };
     this.messaging = new BridgeConfigMessaging(configData.messaging);
     this.github =
       configData.github && new BridgeConfigGitHub(configData.github);
