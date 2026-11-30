@@ -1,5 +1,6 @@
 import { Appservice, type IAppserviceToDeviceEvent } from "matrix-bot-sdk";
 import { Logger } from "matrix-appservice-bridge";
+import QuickLRU from "@alloc/quick-lru";
 
 import {
   HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE,
@@ -64,7 +65,6 @@ export interface HookshotCapabilityEndpoint {
 export interface HookshotToDeviceReceiverOptions {
   deduplicationTtlMs?: number;
   maxDeduplicationEntries?: number;
-  now?: () => number;
 }
 
 /**
@@ -75,18 +75,23 @@ export interface HookshotToDeviceReceiverOptions {
  * integration-connection checks. Those belong to the registered handler.
  */
 export class HookshotToDeviceReceiver {
-  private readonly deduplication = new Map<string, number>();
-  private readonly deduplicationTtlMs: number;
-  private readonly maxDeduplicationEntries: number;
-  private readonly now: () => number;
+  private readonly deduplication: QuickLRU<string, void>;
   private started = false;
 
   private readonly onToDeviceEvent = (
     event: IAppserviceToDeviceEvent<unknown>,
   ): void => {
-    void this.handleToDeviceEvent(event).catch(() => {
-      // A failed response must not break the appservice event emitter.
-      log.error("Failed to send a Hookshot to-device response");
+    void this.handleToDeviceEvent(event).catch((error) => {
+      // A failed probe must not break the appservice event emitter.
+      const request = event.content;
+      if (isHookshotCapabilitiesProbeRequest(request)) {
+        log.error(
+          `Failed to handle to-device probe ${request.request_id} for integration ${request.integration_id} on bot ${event.to_user_id}`,
+          error,
+        );
+      } else {
+        log.error("Failed to handle a Hookshot to-device event", error);
+      }
     });
   };
 
@@ -98,18 +103,21 @@ export class HookshotToDeviceReceiver {
     >,
     options: HookshotToDeviceReceiverOptions = {},
   ) {
-    this.deduplicationTtlMs =
+    const deduplicationTtlMs =
       options.deduplicationTtlMs ?? DEFAULT_DEDUPLICATION_TTL_MS;
-    this.maxDeduplicationEntries =
+    const maxDeduplicationEntries =
       options.maxDeduplicationEntries ?? DEFAULT_MAX_DEDUPLICATION_ENTRIES;
-    this.now = options.now ?? Date.now;
 
-    if (this.deduplicationTtlMs <= 0) {
+    if (deduplicationTtlMs <= 0) {
       throw new Error("deduplicationTtlMs must be positive");
     }
-    if (this.maxDeduplicationEntries <= 0) {
+    if (maxDeduplicationEntries <= 0) {
       throw new Error("maxDeduplicationEntries must be positive");
     }
+    this.deduplication = new QuickLRU({
+      maxAge: deduplicationTtlMs,
+      maxSize: maxDeduplicationEntries,
+    });
   }
 
   public start(): void {
@@ -315,7 +323,6 @@ export class HookshotToDeviceReceiver {
     requestId: string,
     requestKind: "probe" | "login-start" | "login-status",
   ): boolean {
-    this.pruneDeduplication();
     const deduplicationKey = `${sender}\u0000${integrationId}\u0000${requestId}`;
     if (this.deduplication.has(deduplicationKey)) {
       log.debug(
@@ -324,7 +331,7 @@ export class HookshotToDeviceReceiver {
       return false;
     }
 
-    this.remember(deduplicationKey);
+    this.deduplication.set(deduplicationKey);
     log.debug(
       `Accepted to-device ${requestKind} integration=${integrationId} request_id=${requestId}`,
     );
@@ -349,25 +356,5 @@ export class HookshotToDeviceReceiver {
     log.debug(
       `Sent to-device response type=${responseEventType} to=${sender} request_id=${requestId}`,
     );
-  }
-
-  private pruneDeduplication(): void {
-    const expiresAt = this.now();
-    for (const [key, expiry] of this.deduplication) {
-      if (expiry <= expiresAt) {
-        this.deduplication.delete(key);
-      }
-    }
-  }
-
-  private remember(key: string): void {
-    this.deduplication.set(key, this.now() + this.deduplicationTtlMs);
-    while (this.deduplication.size > this.maxDeduplicationEntries) {
-      const oldest = this.deduplication.keys().next().value;
-      if (oldest === undefined) {
-        break;
-      }
-      this.deduplication.delete(oldest);
-    }
   }
 }

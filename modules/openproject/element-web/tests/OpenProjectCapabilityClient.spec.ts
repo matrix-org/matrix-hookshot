@@ -733,6 +733,18 @@ describe("OpenProjectCapabilityClient", () => {
     expect(toDevice.listenerCount).toBe(0);
   });
 
+  it("sends a probe for a room version 12 anchor", async () => {
+    const toDevice = new MockToDeviceApi();
+    const client = new OpenProjectCapabilityClient(toDevice, new MockProfile());
+    const roomId = "!-vN8Lm9NZz4tyPQn9rMsr1916IcWrTkR1Xof8sCmHK4";
+    const probe = client.probe(createAnchor({ roomId }));
+
+    expect(toDevice.sentMessages[0]?.content.room_id).toBe(roomId);
+    const requestId = getRequestId(toDevice);
+    deliverResponse(toDevice, requestId);
+    await expect(probe).resolves.toEqual(createResponse(requestId));
+  });
+
   it("waits for a response after send succeeds and clears its timeout", async () => {
     vi.useFakeTimers();
     try {

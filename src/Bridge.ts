@@ -22,6 +22,10 @@ import { BridgePermissionLevel } from "./config/BridgePermissionLevel";
 import { BridgeWidgetApi } from "./widgets/BridgeWidgetApi";
 import { CommentProcessor } from "./CommentProcessor";
 import { ConnectionManager } from "./ConnectionManager";
+import {
+  HookshotIntegrationId,
+  isHookshotIntegrationId,
+} from "./ToDeviceProtocol";
 import { GetIssueResponse, GetIssueOpts } from "./gitlab/Types";
 import { GithubInstance } from "./github/GithubInstance";
 import { IBridgeStorageProvider } from "./stores/StorageProvider";
@@ -196,7 +200,7 @@ export class Bridge {
 
     await this.botUsersManager.start();
 
-    if (this.config.toDevice.receiver.enabled) {
+    if (this.config.clientIntegrationApi.enable) {
       await this.startToDeviceReceiver();
     }
 
@@ -2190,11 +2194,15 @@ export class Bridge {
 
   /** Start probes for deployment-selected integration bots. */
   private async startToDeviceReceiver() {
-    const integrations = new Map<string, HookshotCapabilityEndpoint>();
+    const integrations = new Map<
+      HookshotIntegrationId,
+      HookshotCapabilityEndpoint
+    >();
     const services = new Set(
       this.botUsersManager.botUsers.flatMap((botUser) => botUser.services),
     );
     for (const service of services) {
+      if (!isHookshotIntegrationId(service)) continue;
       const botUser = this.botUsersManager.getIntegrationBotForService(service);
       if (!botUser) {
         continue;
@@ -2226,13 +2234,13 @@ export class Bridge {
         const deviceId = await this.as
           .getIntentForUserId(botUserId)
           .ensureToDeviceReady();
-        log.info(`bot=${botUserId} device=${deviceId} to-device=ready`);
-      } catch {
-        // SDK errors can contain request details, so keep startup errors scoped
-        // to the bot and outcome.
-        log.error(`bot=${botUserId} to-device=failed`);
+        log.info(
+          `To-device receiver is ready for bot ${botUserId} on device ${deviceId}`,
+        );
+      } catch (error) {
         throw new Error(
           `Failed to prepare to-device receiver for ${botUserId}`,
+          { cause: error },
         );
       }
     }

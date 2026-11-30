@@ -5,6 +5,9 @@ import {
   isHookshotCapabilitiesProbeRequest,
   isVersionedHookshotAnchorEventContent,
   HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+  HOOKSHOT_INTEGRATION_IDS,
+  type HookshotIntegrationId,
+  isMatrixUserId,
 } from "../src/ToDeviceProtocol";
 import {
   isHookshotCapabilitiesProbeResponse,
@@ -50,7 +53,7 @@ const validLoginResponseBase = {
 
 describe("Hookshot Step 0 to-device protocol", () => {
   describe("login-start protocol", () => {
-    it.each(["openproject", "github", "custom_2"])(
+    it.each(HOOKSHOT_INTEGRATION_IDS)(
       "accepts a valid request for integration %s",
       (integrationId) => {
         expect(
@@ -171,7 +174,7 @@ describe("Hookshot Step 0 to-device protocol", () => {
   });
 
   describe("connection-status protocol", () => {
-    it.each(["openproject", "github"])(
+    it.each(HOOKSHOT_INTEGRATION_IDS)(
       "accepts a valid request for integration %s",
       (integrationId) => {
         expect(
@@ -231,10 +234,49 @@ describe("Hookshot Step 0 to-device protocol", () => {
     });
   });
 
+  describe("Matrix user ID shape", () => {
+    it.each(["@alice:example.org", "@Alice:example.org:8448", "@alice:[::1]"])(
+      "accepts %s without escaping",
+      (userId) => expect(isMatrixUserId(userId)).toBe(true),
+    );
+
+    it.each([
+      undefined,
+      null,
+      "",
+      "alice:example.org",
+      "@:example.org",
+      "@alice",
+      "@alice:",
+      "@a lice:example.org",
+      "@alice:example .org",
+    ])("rejects malformed ID %s", (userId) =>
+      expect(isMatrixUserId(userId)).toBe(false),
+    );
+  });
+
   describe("probe requests", () => {
     it("accepts the complete request shape", () => {
       expect(isHookshotCapabilitiesProbeRequest(validRequest)).toBe(true);
     });
+
+    it.each(HOOKSHOT_INTEGRATION_IDS)(
+      "accepts integration %s",
+      (integrationId) => {
+        expect(
+          isHookshotCapabilitiesProbeRequest({
+            ...validRequest,
+            integration_id: integrationId,
+          }),
+        ).toBe(true);
+        expect(
+          isHookshotCapabilitiesProbeResponse({
+            ...validResponse,
+            integration_id: integrationId,
+          }),
+        ).toBe(true);
+      },
+    );
 
     it.each([
       ["a body-level Matrix user ID", { user_id: "@alice:example.org" }],
@@ -278,17 +320,29 @@ describe("Hookshot Step 0 to-device protocol", () => {
       ).toBe(false);
     });
 
-    it.each(["", "OpenProject", "https://example.org", "open project"])(
-      "rejects an invalid integration ID: %s",
-      (integrationId) => {
-        expect(
-          isHookshotCapabilitiesProbeRequest({
-            ...validRequest,
-            integration_id: integrationId,
-          }),
-        ).toBe(false);
-      },
-    );
+    it.each([
+      "",
+      "OpenProject",
+      "https://example.org",
+      "open project",
+      "unknown",
+      "generic",
+      "genericOutbound",
+      "github",
+    ])("rejects an invalid integration ID: %s", (integrationId) => {
+      expect(
+        isHookshotCapabilitiesProbeRequest({
+          ...validRequest,
+          integration_id: integrationId,
+        }),
+      ).toBe(false);
+      expect(
+        isHookshotCapabilitiesProbeResponse({
+          ...validResponse,
+          integration_id: integrationId,
+        }),
+      ).toBe(false);
+    });
 
     it("rejects an unsupported protocol version", () => {
       expect(
@@ -510,7 +564,7 @@ describe("Hookshot Step 0 to-device protocol", () => {
       expect(
         isVersionedHookshotAnchorEventContent(
           value,
-          integrationId,
+          integrationId as HookshotIntegrationId,
           OPENPROJECT_EVENT_SCHEMA_VERSION,
           OPENPROJECT_ANCHOR_EVENT_KIND,
         ),

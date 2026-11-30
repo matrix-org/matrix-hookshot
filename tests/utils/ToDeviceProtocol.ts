@@ -1,8 +1,8 @@
 import {
   HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+  isHookshotIntegrationId,
   type HookshotCapabilitiesProbeResponse,
   type HookshotCapabilityAction,
-  type HookshotIntegrationId,
   type HookshotLoginStartResponse,
   type HookshotLoginStatusResponse,
 } from "../../src/ToDeviceProtocol";
@@ -42,7 +42,7 @@ export function isHookshotCapabilitiesProbeResponse(
   if (
     value.v !== HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION ||
     !isNonEmptyString(value.request_id) ||
-    !isIntegrationId(value.integration_id) ||
+    !isHookshotIntegrationId(value.integration_id) ||
     !(
       value.result === "ok" ||
       value.result === "not_connected" ||
@@ -111,7 +111,7 @@ export function isHookshotLoginStartResponse(
     !hasOnlyKeys(value, LOGIN_START_RESPONSE_KEYS) ||
     value.v !== HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION ||
     !isNonEmptyString(value.request_id) ||
-    !isIntegrationId(value.integration_id)
+    !isHookshotIntegrationId(value.integration_id)
   ) {
     return false;
   }
@@ -136,7 +136,7 @@ export function isHookshotLoginStatusResponse(
     hasOnlyKeys(value, LOGIN_STATUS_RESPONSE_KEYS) &&
     value.v === HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION &&
     isNonEmptyString(value.request_id) &&
-    isIntegrationId(value.integration_id) &&
+    isHookshotIntegrationId(value.integration_id) &&
     (value.result === "connected" ||
       value.result === "not_connected" ||
       value.result === "unavailable")
@@ -161,15 +161,6 @@ function isNonEmptyString(value: unknown, maxLength = 255): value is string {
     value.length > 0 &&
     value.length <= maxLength &&
     !/[\p{Cc}\p{White_Space}]/u.test(value)
-  );
-}
-
-function isIntegrationId(value: unknown): value is HookshotIntegrationId {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    value.length <= 64 &&
-    /^[a-z][a-z0-9_-]*$/u.test(value)
   );
 }
 
