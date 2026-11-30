@@ -4,7 +4,7 @@ Client integration lets Matrix clients interact directly with Hookshot service b
 
 ```yaml
 clientIntegrationApi:
-  enable: true
+  enabled: true
 ```
 
 The current implementation uses Matrix to-device messages for e.g. capability probes. It provides a transport-level response; without an integration handler, the response reports `unavailable`. Additional client integration flows may be introduced in the future.

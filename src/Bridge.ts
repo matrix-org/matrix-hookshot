@@ -199,7 +199,7 @@ export class Bridge {
 
     await this.botUsersManager.start();
 
-    if (this.config.clientIntegrationApi.enable) {
+    if (this.config.clientIntegrationApi.enabled) {
       await this.startToDeviceReceiver();
     }
 
