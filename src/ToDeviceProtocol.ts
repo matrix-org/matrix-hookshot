@@ -62,6 +62,11 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Checks the shape of a Matrix user ID, without validating the full grammar.
+ * @see https://spec.matrix.org/v1.16/appendices/#user-identifiers
+ * @example `isMatrixUserId("@alice:example.org")`
+ */
 export function isMatrixUserId(value: unknown): value is string {
   if (typeof value !== "string" || !value.startsWith("@")) {
     return false;
@@ -72,16 +77,36 @@ export function isMatrixUserId(value: unknown): value is string {
   return !!user.localpart && !!user.host && !/\s/u.test(value);
 }
 
+/**
+ * Checks for a domain-containing room ID or a room version 12 hash-shaped ID.
+ * This is a shape check, not full validation against a room version's grammar.
+ * @see https://spec.matrix.org/v1.16/appendices/#room-ids
+ * @see https://spec.matrix.org/v1.16/rooms/v12/#client-considerations
+ * @example `isMatrixRoomId("!room:example.org")`
+ * @example `isMatrixRoomId("!AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")`
+ */
 function isMatrixRoomId(value: unknown): value is string {
   return (
-    isNonEmptyString(value) && value.startsWith("!") && value.includes(":")
+    isNonEmptyString(value) &&
+    value.startsWith("!") &&
+    (value.includes(":") || /^![A-Za-z0-9_-]{43}$/u.test(value))
   );
 }
 
+/**
+ * Checks the shape of an event ID, without validating room-specific grammar.
+ * @see https://spec.matrix.org/v1.16/appendices/#event-ids
+ * @example `isMatrixEventId("$event:example.org")`
+ * @example `isMatrixEventId("$event-without-server")`
+ */
 function isMatrixEventId(value: unknown): value is string {
   return isNonEmptyString(value) && value.startsWith("$");
 }
 
+/**
+ * Checks for a concrete reply device ID; `*` would target all devices.
+ * @example `isTargetDeviceId("DEVICE123")`
+ */
 function isTargetDeviceId(value: unknown): value is string {
   return isNonEmptyString(value) && value !== "*";
 }
