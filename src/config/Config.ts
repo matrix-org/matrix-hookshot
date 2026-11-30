@@ -117,22 +117,15 @@ export interface BridgeConfigChallengeHound {
   token?: string;
 }
 
-export interface BridgeConfigToDeviceYAML {
-  receiver?: {
-    enabled?: boolean;
-  };
-}
-
-export interface BridgeConfigToDevice {
-  receiver: {
-    enabled: boolean;
-  };
+export interface BridgeConfigClientIntegrationApiYAML {
+  enable?: boolean;
 }
 
 export interface BridgeConfigRoot {
   bot?: BridgeConfigBot;
   bridge: BridgeConfigBridge;
   cache?: BridgeConfigCache;
+  clientIntegrationApi?: BridgeConfigClientIntegrationApiYAML;
   /**
    * @deprecated Old, unsupported encryption property.
    */
@@ -153,7 +146,6 @@ export interface BridgeConfigRoot {
   queue?: BridgeConfigQueue;
   sentry?: BridgeConfigSentry;
   serviceBots?: BridgeConfigServiceBot[];
-  toDevice?: BridgeConfigToDeviceYAML;
   webhook?: BridgeConfigWebhook;
   widgets?: BridgeWidgetConfigYAML;
   challengeHound?: BridgeConfigChallengeHound;
@@ -221,11 +213,10 @@ export class BridgeConfig {
   @configKey("Define additional bot users for specific services", true)
   public readonly serviceBots?: BridgeConfigServiceBot[];
   @configKey(
-    `Configure Matrix to-device functionality.
-     receiver.enabled enables to-device request handling for service bots and is disabled by default.`,
+    "Allow clients to interact directly with service bot integrations. Disabled by default.",
     true,
   )
-  public readonly toDevice: BridgeConfigToDevice;
+  public readonly clientIntegrationApi: { enable: boolean };
   @configKey("EXPERIMENTAL support for complimentary widgets", true)
   public readonly widgets?: BridgeWidgetConfig;
   @configKey("Prometheus metrics support", true)
@@ -260,6 +251,25 @@ export class BridgeConfig {
     };
     this.bridge = configData.bridge;
     assert.ok(this.bridge);
+    if (
+      configData.clientIntegrationApi !== undefined &&
+      (typeof configData.clientIntegrationApi !== "object" ||
+        configData.clientIntegrationApi === null ||
+        Array.isArray(configData.clientIntegrationApi))
+    ) {
+      throw new ConfigError("clientIntegrationApi", "must be an object.");
+    }
+    const enableClientIntegration = configData.clientIntegrationApi?.enable;
+    if (
+      enableClientIntegration !== undefined &&
+      typeof enableClientIntegration !== "boolean"
+    ) {
+      throw new ConfigError(
+        "clientIntegrationApi.enable",
+        "must be a boolean.",
+      );
+    }
+    this.clientIntegrationApi = { enable: enableClientIntegration ?? false };
     this.messaging = new BridgeConfigMessaging(configData.messaging);
     this.github =
       configData.github && new BridgeConfigGitHub(configData.github);
@@ -279,11 +289,6 @@ export class BridgeConfig {
     this.passFile = configData.passFile ?? "./passkey.pem";
     this.bot = configData.bot;
     this.serviceBots = configData.serviceBots;
-    this.toDevice = {
-      receiver: {
-        enabled: configData.toDevice?.receiver?.enabled ?? false,
-      },
-    };
     this.metrics = configData.metrics;
     this.challengeHound = configData.challengeHound;
 
