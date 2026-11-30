@@ -21,7 +21,7 @@ const request = {
   v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
   request_id: "appservice-transaction",
   requesting_device_id: "ELEMENTDEVICE",
-  integration_id: "generic",
+  integration_id: "openproject",
   room_id: "!room:example.org",
   anchor_event_id: "$anchor",
 };
@@ -66,7 +66,7 @@ describe("real appservice to-device delivery", () => {
       appservice,
       new Map([
         [
-          "generic",
+          "openproject",
           {
             botUserId,
             probeHandler: async () => ({ result: "unavailable" as const }),
