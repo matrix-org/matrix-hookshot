@@ -422,7 +422,7 @@ describe("OpenProject", () => {
             redirectUri: `http://localhost:${webhooksPort}/openproject/oauth`,
           },
         },
-        clientIntegrationApi: { enable: true },
+        clientIntegrationApi: { enabled: true },
         widgets: {
           publicUrl: `http://localhost:${webhooksPort}`,
         },
@@ -1458,7 +1458,7 @@ describe("OpenProject with the to-device receiver disabled", () => {
             redirectUri: "http://localhost/openproject/oauth",
           },
         },
-        clientIntegrationApi: { enable: false },
+        clientIntegrationApi: { enabled: false },
       },
     });
     await testEnv.setUp();
