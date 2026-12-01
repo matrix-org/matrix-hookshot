@@ -23,7 +23,11 @@ function createBridge(
 ): Bridge {
   return Object.assign(Object.create(Bridge.prototype), {
     as: appservice as unknown as Appservice,
-    botUsersManager: { botUsers },
+    botUsersManager: {
+      botUsers,
+      getIntegrationBotForService: (service: string) =>
+        botUsers.find((bot) => bot.services.includes(service)),
+    },
     // Readiness must be called regardless of whether encryption is configured.
     config: { encryption: { storagePath: "/unused-in-unit-test" } },
   }) as Bridge;
@@ -77,6 +81,27 @@ describe("to-device receiver startup", () => {
     );
     expect((startupError as Error).cause).toBe(sdkError);
     expect(appservice.listenerCount("to-device")).toBe(0);
+  });
+
+  it("uses the manager-selected bot for an integration", async () => {
+    const appservice = new FakeAppservice();
+    const bridge = createBridge(appservice, [
+      { userId: "@first:example.org", services: ["openproject"] },
+      { userId: "@selected:example.org", services: ["openproject"] },
+    ]);
+    vi.spyOn(
+      bridge["botUsersManager"],
+      "getIntegrationBotForService",
+    ).mockReturnValue(bridge["botUsersManager"].botUsers[1]);
+
+    await bridge["startToDeviceReceiver"]();
+
+    expect(bridge["toDeviceReceiver"]?.["integrationBots"]).toEqual(
+      new Map([["openproject", "@selected:example.org"]]),
+    );
+    expect(appservice.ensureToDeviceReady).toHaveBeenCalledExactlyOnceWith(
+      "@selected:example.org",
+    );
   });
 
   it("selects only the supported integration and prefers the first bot", async () => {
