@@ -413,6 +413,12 @@ describe("OpenProjectConnection", () => {
     );
     expect(help.body).toContain(" - `!openproject help` - This help text");
     expect(help.body).toContain(
+      " - `!openproject <projectId> timeline add <workPackageId>` - Add a work package to the timeline",
+    );
+    expect(help.body).toContain(
+      " - `!openproject timeline add` (reply to a work package) - Add a work package to the timeline",
+    );
+    expect(help.body).toContain(
       " - `!openproject <projectId> timeline remove <workPackageId>` - Remove a work package from the timeline",
     );
     expect(help.body).toContain(
@@ -422,6 +428,64 @@ describe("OpenProjectConnection", () => {
       "<code>!openproject &lt;projectId&gt; priority &lt;workPackageId&gt; &lt;priority&gt;</code>",
     );
   });
+
+  it.each(["add", "remove"] as const)(
+    "routes timeline %s replies to activity messages",
+    async (command) => {
+      const connection = createConnectionState({
+        commandPrefix: "!openproject demo-project",
+      });
+      const reply = new RoomEvent({
+        content: formatWorkPackageActivityForMatrix(WORK_PACKAGE, BASE_URL, [
+          "updated the subject",
+        ]),
+        event_id: "$activity",
+        room_id: ROOM_ID,
+        origin_server_ts: Date.now(),
+        sender: "@hookshot:example.test",
+        state_key: undefined,
+        type: "m.room.message",
+      });
+      connection["intent"].underlyingClient.getEvent = vi
+        .fn()
+        .mockResolvedValue(reply);
+      const add = vi
+        .spyOn(connection["timelineCommandService"], "addTimelineWorkPackage")
+        .mockResolvedValue(undefined);
+      const remove = vi
+        .spyOn(
+          connection["timelineCommandService"],
+          "removeTimelineWorkPackage",
+        )
+        .mockResolvedValue(undefined);
+      const commandEvent = {
+        content: {
+          body: `!openproject timeline ${command}`,
+          "m.relates_to": { "m.in_reply_to": { event_id: "$activity" } },
+          msgtype: "m.text" as const,
+        },
+        event_id: "$command",
+        origin_server_ts: Date.now(),
+        sender: "@alice:example.test",
+        state_key: undefined,
+        type: "m.room.message",
+      };
+
+      expect(await connection.onMessageEvent(commandEvent, () => true)).toBe(
+        true,
+      );
+      if (command === "add") {
+        expect(add).toHaveBeenCalledWith(
+          "@alice:example.test",
+          String(WORK_PACKAGE.id),
+        );
+        expect(remove).not.toHaveBeenCalled();
+      } else {
+        expect(remove).toHaveBeenCalledWith(String(WORK_PACKAGE.id));
+        expect(add).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it("uses the connection bot to resolve a timeline reply", async () => {
     const connection = createConnectionState({

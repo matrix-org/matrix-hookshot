@@ -645,16 +645,25 @@ export class OpenProjectConnection
   /** Add the current OpenProject package as an active timeline anchor. */
   @botCommand("timeline add", {
     help: "Add a work package to the timeline",
-    requiredArgs: ["workPackageId"],
+    helpUsages: [
+      { args: ["<workPackageId>"] },
+      { args: [], note: "reply to a work package", prefix: "global" },
+    ],
     includeUserId: true,
+    includeReply: true,
+    runOnGlobalPrefix: true,
   })
   public async commandTimelineAdd(
     userId: string,
-    workPackageIdArgument: string,
+    replyOrWorkPackageId?: MatrixEvent<unknown> | string,
+    workPackageIdArgument?: string,
   ) {
     return this.timelineCommandService.addTimelineWorkPackage(
       userId,
-      workPackageIdArgument,
+      this.resolveTimelineWorkPackageId(
+        replyOrWorkPackageId,
+        workPackageIdArgument,
+      ),
     );
   }
 
@@ -676,6 +685,18 @@ export class OpenProjectConnection
     replyOrWorkPackageId?: MatrixEvent<unknown> | string,
     workPackageIdArgument?: string,
   ) {
+    return this.timelineCommandService.removeTimelineWorkPackage(
+      this.resolveTimelineWorkPackageId(
+        replyOrWorkPackageId,
+        workPackageIdArgument,
+      ),
+    );
+  }
+
+  private resolveTimelineWorkPackageId(
+    replyOrWorkPackageId?: MatrixEvent<unknown> | string,
+    workPackageIdArgument?: string,
+  ): string {
     const reply =
       typeof replyOrWorkPackageId === "string"
         ? undefined
@@ -693,7 +714,7 @@ export class OpenProjectConnection
         "Provide a work package ID or reply to a work package message.",
       );
     }
-    return this.timelineCommandService.removeTimelineWorkPackage(workPackageId);
+    return workPackageId;
   }
 
   @botCommand("create", {

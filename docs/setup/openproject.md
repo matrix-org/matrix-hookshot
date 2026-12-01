@@ -45,6 +45,11 @@ connection for `demo-project` uses `!openproject demo-project timeline add <id>`
 and `!openproject demo-project timeline remove <id>`. If the connection prefix
 is configured as `!openproject`, omit the project identifier.
 
+Alternatively, reply to a work package activity message with `!openproject
+timeline add` or `!openproject timeline remove`. Removal also works when
+replying to a work package anchor. The shorthand uses the first word of the
+configured command prefix, such as `!openproject` in the example above.
+
 Adding requires the sender to be logged in to OpenProject and the work package
 to belong to the connected project. Removing marks an existing timeline anchor
 inactive, does not change the work package in OpenProject, and does not require
