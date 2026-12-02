@@ -5,20 +5,38 @@
   "type": "module",
   "exports": {
     "./openproject": {
-      "types": "./lib/openproject.d.ts",
-      "default": "./lib/openproject.js"
+      "import": {
+        "types": "./lib/esm/openproject.d.ts",
+        "default": "./lib/esm/openproject.js"
+      },
+      "require": {
+        "types": "./lib/cjs/openproject.d.ts",
+        "default": "./lib/cjs/openproject.js"
+      }
     },
     "./version": {
-      "types": "./lib/version.d.ts",
-      "default": "./lib/version.js"
+      "import": {
+        "types": "./lib/esm/version.d.ts",
+        "default": "./lib/esm/version.js"
+      },
+      "require": {
+        "types": "./lib/cjs/version.d.ts",
+        "default": "./lib/cjs/version.js"
+      }
     },
     "./identifiers": {
-      "types": "./lib/identifiers.d.ts",
-      "default": "./lib/identifiers.js"
+      "import": {
+        "types": "./lib/esm/identifiers.d.ts",
+        "default": "./lib/esm/identifiers.js"
+      },
+      "require": {
+        "types": "./lib/cjs/identifiers.d.ts",
+        "default": "./lib/cjs/identifiers.js"
+      }
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && cp cjs/package.json lib/cjs/package.json"
   },
   "devDependencies": {
     "@types/semver": "^7.8.0",
