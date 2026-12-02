@@ -6,9 +6,11 @@ import type {
   HookshotProbeHandler,
   HookshotProbeContext,
 } from "./ToDeviceReceiver";
-import { OPENPROJECT_ANCHOR_EVENT_KIND } from "@matrix-hookshot/common/openproject";
+import {
+  OPENPROJECT_ANCHOR_EVENT_KIND,
+  OPENPROJECT_INTEGRATION_ID,
+} from "@matrix-hookshot/common/openproject";
 
-const OPENPROJECT_INTEGRATION_ID = "openproject";
 const SUPPORTED_OPENPROJECT_SCHEMA = "^1.0.0";
 
 interface AnchorEvent {

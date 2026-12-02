@@ -1,4 +1,7 @@
-import { OPENPROJECT_ANCHOR_EVENT_KIND } from "@matrix-hookshot/common/openproject";
+import {
+  OPENPROJECT_ANCHOR_EVENT_KIND,
+  OPENPROJECT_INTEGRATION_ID,
+} from "@matrix-hookshot/common/openproject";
 import { isVersionInRange } from "@matrix-hookshot/common/version";
 import type { OpenProjectAnchorContent } from "@matrix-hookshot/common/openproject";
 import {
@@ -14,7 +17,6 @@ import type {
 } from "./OpenProjectProfile";
 
 const PROBE_TIMEOUT_MS = 10_000;
-const OPENPROJECT_INTEGRATION_ID = "openproject";
 const SUPPORTED_OPENPROJECT_SCHEMA = "^1.0.0";
 
 export const OPENPROJECT_CAPABILITIES_PROBE_EVENT_TYPE =

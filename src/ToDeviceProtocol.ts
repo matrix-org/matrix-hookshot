@@ -1,4 +1,5 @@
 import { isVersionInRange } from "@matrix-hookshot/common/version";
+import { OPENPROJECT_INTEGRATION_ID } from "@matrix-hookshot/common/openproject";
 import {
   isMatrixDeviceId,
   isMatrixEventId,
@@ -18,7 +19,7 @@ const HOOKSHOT_EVENT_NAMESPACE = "org.matrix.matrix-hookshot";
  * Integrations currently supported by the to-device protocol.
  * Other {@link ConnectionType} values can be added as they implement it.
  */
-export const HOOKSHOT_INTEGRATION_IDS = ["openproject"] as const;
+export const HOOKSHOT_INTEGRATION_IDS = [OPENPROJECT_INTEGRATION_ID] as const;
 
 /** Identifies the integration that owns an event and selects its bot. */
 export type HookshotIntegrationId = (typeof HOOKSHOT_INTEGRATION_IDS)[number];

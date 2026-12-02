@@ -1,5 +1,8 @@
+/** Identifies OpenProject in the Hookshot to-device protocol. */
+export const OPENPROJECT_INTEGRATION_ID = "openproject" as const;
 /** Version emitted in new OpenProject timeline events. */
 export const OPENPROJECT_EVENT_SCHEMA_VERSION = "1.0.0" as const;
+/** Identifies an actionable OpenProject work-package anchor event. */
 export const OPENPROJECT_ANCHOR_EVENT_KIND = "anchor" as const;
 
 /**
