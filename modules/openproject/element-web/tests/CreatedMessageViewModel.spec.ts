@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OpenProjectContent } from "../src/models/OpenProjectMatrixEventContent";
+import type { OpenProjectContent } from "@matrix-hookshot/common/openproject";
 import { CreatedMessageViewModel } from "../src/viewmodels/workPackage/CreatedMessageViewModel";
 import { WORK_PACKAGE } from "./fixtures/WorkPackageFixtures";
 

@@ -89,10 +89,9 @@ describe("to-device receiver startup", () => {
       { userId: "@first:example.org", services: ["openproject"] },
       { userId: "@selected:example.org", services: ["openproject"] },
     ]);
-    vi.spyOn(
-      bridge["botUsersManager"],
-      "getBotUserForService",
-    ).mockReturnValue(bridge["botUsersManager"].botUsers[1]);
+    vi.spyOn(bridge["botUsersManager"], "getBotUserForService").mockReturnValue(
+      bridge["botUsersManager"].botUsers[1],
+    );
 
     await bridge["startToDeviceReceiver"]();
 

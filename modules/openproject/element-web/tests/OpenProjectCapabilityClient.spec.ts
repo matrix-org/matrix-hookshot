@@ -13,7 +13,7 @@ import {
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../src/schema/OpenProjectSchema";
+} from "@matrix-hookshot/common/openproject";
 import { MockProfile, MockToDeviceApi } from "./helpers/MockToDeviceApi";
 
 const botUserId = "@hookshot_openproject:example.org";

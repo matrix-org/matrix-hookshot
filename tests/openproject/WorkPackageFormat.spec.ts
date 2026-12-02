@@ -9,7 +9,7 @@ import type { OpenProjectWorkPackage } from "../../src/openproject/Types";
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../../src/openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 import { BASE_URL, WORK_PACKAGE } from "./WorkPackageFixtures";
 
 type WorkPackageChanges = {

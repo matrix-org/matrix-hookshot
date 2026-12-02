@@ -8,7 +8,7 @@ import { OPENPROJECT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE } from "../src/capab
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../src/schema/OpenProjectSchema";
+} from "@matrix-hookshot/common/openproject";
 import { AnchorMessageViewModel } from "../src/viewmodels/workPackage/AnchorMessageViewModel";
 import { OPENPROJECT_WORK_PACKAGE_CREATED_EVENT } from "./fixtures/OpenProjectEventFixtures";
 import { MockProfile, MockToDeviceApi } from "./helpers/MockToDeviceApi";

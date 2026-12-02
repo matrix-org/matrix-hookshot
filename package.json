@@ -13,6 +13,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "build:packages": "pnpm --filter @matrix-hookshot/common build",
     "build:web": "vite build",
     "build:modules": "scripts/build-modules.sh",
     "build:app": "tsc --project tsconfig.json",
@@ -37,9 +38,9 @@
     "test:cover": "vitest --config vitest.unit.config.ts run --coverage && pnpm run test:modules",
     "test:modules": "pnpm --filter './modules/*/*' test",
     "lint": "pnpm run lint:js && pnpm run lint:types && pnpm run lint:rs",
-    "lint:js": "prettier -c src tests spec web scripts docs modules && eslint",
-    "lint:js:apply": "prettier -w src tests spec web scripts docs modules && eslint --fix",
-    "lint:types": "pnpm run lint:types:app && pnpm run lint:types:web && pnpm run lint:types:spec && pnpm run lint:types:tests && pnpm -r --workspace-concurrency=1 lint:types && pnpm run lint:storybook",
+    "lint:js": "prettier -c src tests spec web scripts docs modules packages && eslint",
+    "lint:js:apply": "prettier -w src tests spec web scripts docs modules packages && eslint --fix",
+    "lint:types": "pnpm run build:packages && pnpm run lint:types:app && pnpm run lint:types:web && pnpm run lint:types:spec && pnpm run lint:types:tests && pnpm -r --workspace-concurrency=1 lint:types && pnpm run lint:storybook",
     "lint:types:app": "tsc --project tsconfig.json --noEmit",
     "lint:types:web": "tsc --project web/tsconfig.json --noEmit",
     "lint:types:spec": "tsc --project tsconfig.spec.json --noEmit",
@@ -53,6 +54,7 @@
   },
   "dependencies": {
     "@alloc/quick-lru": "^5.2.0",
+    "@matrix-hookshot/common": "workspace:*",
     "@octokit/auth-app": "^6.0.2",
     "@octokit/auth-token": "^4.0.0",
     "@octokit/rest": "^20.0.2",

@@ -5,7 +5,7 @@ import type {
   OpenProjectCapabilityClient,
 } from "./capabilities/OpenProjectCapabilityClient";
 import { AnchorView } from "./components/workPackage/AnchorView";
-import type { OpenProjectAnchorContent } from "./models/OpenProjectMatrixEventContent";
+import type { OpenProjectAnchorContent } from "@matrix-hookshot/common/openproject";
 import { AnchorMessageViewModel } from "./viewmodels/workPackage/AnchorMessageViewModel";
 
 export function OpenProjectAnchorRenderer({

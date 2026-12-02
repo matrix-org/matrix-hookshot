@@ -1,7 +1,6 @@
-import {
-  OPENPROJECT_ANCHOR_EVENT_KIND,
-  OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../schema/OpenProjectSchema";
+/** Compatibility constants for OpenProject timeline event content. */
+export const OPENPROJECT_EVENT_SCHEMA_VERSION = 1 as const;
+export const OPENPROJECT_ANCHOR_EVENT_KIND = "anchor" as const;
 
 /**
  * The Matrix event DTOs emitted by Hookshot for OpenProject work packages.
@@ -70,3 +69,15 @@ export interface OpenProjectAnchorContent extends OpenProjectContent {
   "org.matrix.matrix-hookshot.openproject.schema_version": typeof OPENPROJECT_EVENT_SCHEMA_VERSION;
   "org.matrix.matrix-hookshot.openproject.event_kind": typeof OPENPROJECT_ANCHOR_EVENT_KIND;
 }
+
+/** Full work-package events emitted by the bridge. */
+export interface OpenProjectWorkPackageMatrixEvent extends OpenProjectContent {
+  "org.matrix.matrix-hookshot.openproject.work_package": OpenProjectWorkPackageContent;
+  "org.matrix.matrix-hookshot.openproject.project": NonNullable<
+    OpenProjectContent["org.matrix.matrix-hookshot.openproject.project"]
+  >;
+  external_url: string;
+}
+
+export type OpenProjectWorkPackageAnchorMatrixEvent =
+  OpenProjectWorkPackageMatrixEvent & OpenProjectAnchorContent;

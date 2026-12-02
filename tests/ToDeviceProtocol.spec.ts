@@ -11,7 +11,7 @@ import {
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../src/openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 
 const validRequest = {
   v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,

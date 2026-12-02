@@ -1,8 +1,8 @@
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../schema/OpenProjectSchema";
-import type { OpenProjectAnchorContent } from "../models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
+import type { OpenProjectAnchorContent } from "@matrix-hookshot/common/openproject";
 import {
   isMatrixEventId,
   isMatrixRoomId,

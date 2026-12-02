@@ -9,7 +9,7 @@ import type {
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "./openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 
 export const OPENPROJECT_INTEGRATION_ID = "openproject";
 

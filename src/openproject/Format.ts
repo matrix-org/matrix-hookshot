@@ -7,46 +7,13 @@ import { OpenProjectWorkPackage } from "./Types";
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "./Schema";
+} from "@matrix-hookshot/common/openproject";
 
-export interface OpenProjectWorkPackageMatrixEvent {
-  "org.matrix.matrix-hookshot.openproject.work_package": {
-    id: number;
-    subject: string;
-    description: {
-      plain: string;
-      html?: string;
-    };
-    url: string;
-    author: {
-      name: string;
-      url: string;
-    };
-    assignee?: {
-      name: string;
-      url: string;
-    };
-    status: {
-      name: string;
-      color: string;
-    };
-    type: {
-      name: string;
-      color: string;
-    };
-  };
-  "org.matrix.matrix-hookshot.openproject.project": {
-    id: number;
-    name: string;
-    url: string;
-  };
-  external_url: string;
-}
-
-export interface OpenProjectWorkPackageAnchorMatrixEvent extends OpenProjectWorkPackageMatrixEvent {
-  "org.matrix.matrix-hookshot.openproject.schema_version": typeof OPENPROJECT_EVENT_SCHEMA_VERSION;
-  "org.matrix.matrix-hookshot.openproject.event_kind": typeof OPENPROJECT_ANCHOR_EVENT_KIND;
-}
+import type {
+  OpenProjectWorkPackageMatrixEvent,
+  OpenProjectWorkPackageAnchorMatrixEvent,
+} from "@matrix-hookshot/common/openproject";
+export type { OpenProjectWorkPackageMatrixEvent } from "@matrix-hookshot/common/openproject";
 
 export function formatWorkPackageForMatrix(
   pkg: OpenProjectWorkPackage,

@@ -208,10 +208,9 @@ export class ConnectionManager extends EventEmitter {
           storage: this.storage,
           github: this.github,
           getAllConnectionsOfType: this.getAllConnectionsOfType.bind(this),
-          getBotUserForService:
-            this.botUsersManager.getBotUserForService.bind(
-              this.botUsersManager,
-            ),
+          getBotUserForService: this.botUsersManager.getBotUserForService.bind(
+            this.botUsersManager,
+          ),
           isBotUserInRoom: this.botUsersManager.isBotUserInRoom.bind(
             this.botUsersManager,
           ),
