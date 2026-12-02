@@ -11,6 +11,10 @@
     "./version": {
       "types": "./lib/version.d.ts",
       "default": "./lib/version.js"
+    },
+    "./identifiers": {
+      "types": "./lib/identifiers.d.ts",
+      "default": "./lib/identifiers.js"
     }
   },
   "scripts": {

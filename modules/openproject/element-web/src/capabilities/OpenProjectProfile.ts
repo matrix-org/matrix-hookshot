@@ -1,4 +1,7 @@
-import { isMatrixDeviceId, isMatrixUserId } from "../utils/identifiers";
+import {
+  isMatrixDeviceId,
+  isMatrixUserId,
+} from "@matrix-hookshot/common/identifiers";
 
 export interface OpenProjectProfileValue {
   readonly userId?: string;

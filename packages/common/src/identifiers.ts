@@ -1,7 +1,7 @@
 // Example match: @alice:example.org.
-const MATRIX_USER_ID_REGEX = /^@[^\s:]+:[^\s:]+$/u;
+const MATRIX_USER_ID_REGEX = /^@[^\s:]+:[^\s]+$/u;
 // Example match: !room:example.org.
-const MATRIX_ROOM_ID_REGEX = /^![^\s:]+:[^\s:]+$/u;
+const MATRIX_ROOM_ID_REGEX = /^![^\s:]+:[^\s]+$/u;
 // Room version 12 room IDs are the unpadded base64url hash of the create event.
 const MATRIX_DOMAINLESS_ROOM_ID_REGEX = /^![A-Za-z0-9_-]{43}$/u;
 // Example match: a value containing a space or newline.
@@ -16,12 +16,13 @@ export function isMatrixUserId(value: unknown): value is string {
   return (
     typeof value === "string" &&
     MATRIX_USER_ID_REGEX.test(value) &&
-    value.length <= 255
+    value.length <= 255 &&
+    !CONTROL_OR_WHITESPACE_REGEX.test(value)
   );
 }
 
 /**
- * Checks whether a value is a concrete device ID accepted by this module.
+ * Checks whether a value is a device ID usable as a to-device recipient.
  * The wildcard `*` is excluded because it targets all devices.
  * @example `isMatrixDeviceId("DEVICE123")`
  */
@@ -47,7 +48,8 @@ export function isMatrixRoomId(value: unknown): value is string {
     typeof value === "string" &&
     (MATRIX_ROOM_ID_REGEX.test(value) ||
       MATRIX_DOMAINLESS_ROOM_ID_REGEX.test(value)) &&
-    value.length <= 255
+    value.length <= 255 &&
+    !CONTROL_OR_WHITESPACE_REGEX.test(value)
   );
 }
 

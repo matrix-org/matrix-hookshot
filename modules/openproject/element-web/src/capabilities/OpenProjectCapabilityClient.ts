@@ -5,7 +5,7 @@ import {
   isMatrixEventId,
   isMatrixRoomId,
   isMatrixUserId,
-} from "../utils/identifiers";
+} from "@matrix-hookshot/common/identifiers";
 import type { ToDeviceApi } from "@element-hq/element-web-module-api";
 import { OpenProjectProfileMonitor } from "./OpenProjectProfile";
 import type {

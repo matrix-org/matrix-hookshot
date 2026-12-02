@@ -1,3 +1,4 @@
+import { isMatrixUserId } from "@matrix-hookshot/common/identifiers";
 import { describe, expect, it } from "vitest";
 import {
   isHookshotCapabilitiesProbeRequest,
@@ -6,7 +7,6 @@ import {
   HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
   HOOKSHOT_INTEGRATION_IDS,
   type HookshotIntegrationId,
-  isMatrixUserId,
 } from "../src/ToDeviceProtocol";
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
