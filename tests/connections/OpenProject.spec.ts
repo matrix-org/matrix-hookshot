@@ -36,12 +36,13 @@ const ALL_EVENTS: OpenProjectEventsNames[] = [
 function createConnection(
   state: Record<string, unknown> = {},
   messaging = new BridgeConfigMessaging(),
+  baseUrl = BASE_URL.href,
 ) {
   const appservice = AppserviceMock.create();
   const intent = appservice.getIntentForUserId("@openproject:example.test");
   const config = {
     openProject: new BridgeOpenProjectConfig({
-      baseUrl: BASE_URL.href,
+      baseUrl,
       webhook: { secret: "secret" },
     }),
     messaging,
@@ -90,11 +91,15 @@ function expectBadValue(state: Record<string, unknown>): void {
 }
 
 describe("OpenProjectConnection", () => {
-  it.each(["http", "https"])(
-    "uses the same %s OpenProject state key for add and remove",
-    async (scheme) => {
+  it.each([
+    ["http", ""],
+    ["https", ""],
+    ["https", "openproject/"],
+  ])(
+    "uses the same %s OpenProject state key for add and remove with prefix %s",
+    async (scheme, prefix) => {
       const appservice = AppserviceMock.create();
-      const baseUrl = `${scheme}://openproject.example/`;
+      const baseUrl = `${scheme}://openproject.example/${prefix}`;
       const projectUrl = `${baseUrl}projects/1`;
       const inputUrl = `${projectUrl}/work_packages/42`;
       const config = {
@@ -309,9 +314,11 @@ describe("OpenProjectConnection", () => {
     const selectedIntent = appservice.getIntentForUserId(
       "@hookshot_openproject:example.test",
     );
+    const baseUrl = `${BASE_URL}openproject/`;
+    const projectUrl = `${baseUrl}projects/1`;
     const config = {
       openProject: new BridgeOpenProjectConfig({
-        baseUrl: BASE_URL.href,
+        baseUrl,
         webhook: { secret: "secret" },
       }),
       messaging: new BridgeConfigMessaging(),
@@ -325,7 +332,7 @@ describe("OpenProjectConnection", () => {
     const result = await OpenProjectConnection.provisionConnection(
       ROOM_ID,
       "@alice:example.test",
-      { url: PROJECT_URL },
+      { url: `${projectUrl}/work_packages/42?tab=overview` },
       {
         as: appservice,
         intent: requestedIntent,
@@ -344,6 +351,7 @@ describe("OpenProjectConnection", () => {
     );
 
     expect(result.connection.botUserId).toBe(selectedIntent.userId);
+    expect(result.connection.stateKey).toBe(projectUrl);
     expect(requestedIntent.sentEvents).toHaveLength(0);
   });
 
@@ -425,10 +433,30 @@ describe("OpenProjectConnection", () => {
       expectBadValue(state);
     });
 
-    it("rejects a URL without a project ID", () => {
-      expect(() =>
-        createConnectionState({ url: `${BASE_URL}not-a-project` }),
-      ).toThrow("URL for project doesnt contain a project ID");
+    it.each([
+      "not-a-project",
+      "other/projects/1",
+      "projects/1abc",
+      "projects/0",
+      "projects/9007199254740992",
+    ])("rejects malformed project path %s", (path) => {
+      expectBadValue({ url: `${BASE_URL}${path}` });
+    });
+
+    it("validates project paths against the configured prefix", () => {
+      const baseUrl = `${BASE_URL}openproject/`;
+      expect(
+        createConnection({ url: `${baseUrl}projects/1` }, undefined, baseUrl)
+          .connection.projectId,
+      ).toBe(1);
+      for (const url of [
+        `${BASE_URL}projects/1`,
+        `${BASE_URL}openproject-other/projects/1`,
+      ]) {
+        expect(() => createConnection({ url }, undefined, baseUrl)).toThrow(
+          ApiError,
+        );
+      }
     });
 
     it.each([
