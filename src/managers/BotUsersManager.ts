@@ -334,21 +334,14 @@ export default class BotUsersManager {
   }
 
   /**
-   * Gets the bot user with the highest priority for a particular service.
+   * Gets the highest-priority configured bot for a service, regardless of room
+   * membership. A dedicated service bot takes priority over the main bot,
+   * which handles enabled services.
    *
    * @param serviceType Service type for the bot.
+   * @returns The selected bot, or undefined if no configured bot handles the service.
    */
   getBotUserForService(serviceType: string): BotUser | undefined {
-    return this.getIntegrationBotForService(serviceType);
-  }
-
-  /**
-   * Gets the deployment-selected bot for a service.
-   *
-   * This is deliberately independent of room membership. Callers which need
-   * to use the bot in a room must check that it is joined there first.
-   */
-  getIntegrationBotForService(serviceType: string): BotUser | undefined {
     return this.botUsers.find((b) => b.services.includes(serviceType));
   }
 

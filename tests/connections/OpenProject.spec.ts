@@ -126,7 +126,7 @@ describe("OpenProjectConnection", () => {
           as: appservice,
           intent: appservice.botIntent,
           config,
-          getIntegrationBotForService: () => ({
+          getBotUserForService: () => ({
             userId: appservice.botIntent.userId,
             intent: appservice.botIntent,
           }),
@@ -219,7 +219,7 @@ describe("OpenProjectConnection", () => {
         as: appservice,
         intent: appservice.botIntent,
         config,
-        getIntegrationBotForService: () => ({
+        getBotUserForService: () => ({
           userId: selectedIntent.userId,
           intent: selectedIntent,
         }),
@@ -270,7 +270,7 @@ describe("OpenProjectConnection", () => {
         as: appservice,
         intent: appservice.botIntent,
         config,
-        getIntegrationBotForService: () => ({
+        getBotUserForService: () => ({
           userId: selectedIntent.userId,
           intent: selectedIntent,
         }),
@@ -335,7 +335,7 @@ describe("OpenProjectConnection", () => {
         messageClient: undefined as never,
         storage: {} as InstantiateConnectionOpts["storage"],
         getAllConnectionsOfType: () => [],
-        getIntegrationBotForService: () => ({
+        getBotUserForService: () => ({
           userId: selectedIntent.userId,
           intent: selectedIntent,
         }),
@@ -374,7 +374,7 @@ describe("OpenProjectConnection", () => {
           messageClient: undefined as never,
           storage: {} as InstantiateConnectionOpts["storage"],
           getAllConnectionsOfType: () => [],
-          getIntegrationBotForService: () => ({
+          getBotUserForService: () => ({
             userId: selectedIntent.userId,
             intent: selectedIntent,
           }),

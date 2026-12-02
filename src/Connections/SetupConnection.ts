@@ -912,7 +912,7 @@ export class SetupConnection extends CommandConnection {
       );
     }
     const safeUrl = this.getOpenProjectSafeUrl(url);
-    const integrationBot = this.provisionOpts.getIntegrationBotForService?.(
+    const integrationBot = this.provisionOpts.getBotUserForService?.(
       OpenProjectConnection.ServiceCategory,
     );
     if (!integrationBot) {

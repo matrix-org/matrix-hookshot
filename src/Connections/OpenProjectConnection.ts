@@ -207,7 +207,7 @@ export class OpenProjectConnection
       tokenStore,
       config,
       storage,
-      getIntegrationBotForService,
+      getBotUserForService,
       isBotUserInRoom,
     }: ProvisionConnectionOpts,
   ) {
@@ -221,7 +221,7 @@ export class OpenProjectConnection
       data,
       config.openProject.baseURL,
     );
-    const integrationBot = getIntegrationBotForService?.(
+    const integrationBot = getBotUserForService?.(
       OpenProjectConnection.ServiceCategory,
     );
     if (!integrationBot || !isBotUserInRoom) {

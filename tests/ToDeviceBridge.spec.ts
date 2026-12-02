@@ -25,7 +25,7 @@ function createBridge(
     as: appservice as unknown as Appservice,
     botUsersManager: {
       botUsers,
-      getIntegrationBotForService: (service: string) =>
+      getBotUserForService: (service: string) =>
         botUsers.find((bot) => bot.services.includes(service)),
     },
     // Readiness must be called regardless of whether encryption is configured.
@@ -91,7 +91,7 @@ describe("to-device receiver startup", () => {
     ]);
     vi.spyOn(
       bridge["botUsersManager"],
-      "getIntegrationBotForService",
+      "getBotUserForService",
     ).mockReturnValue(bridge["botUsersManager"].botUsers[1]);
 
     await bridge["startToDeviceReceiver"]();

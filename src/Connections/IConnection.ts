@@ -170,7 +170,7 @@ export interface ProvisionConnectionOpts extends InstantiateConnectionOpts {
    * Resolve the deployment-selected bot for an integration. This is used by
    * integrations whose messages and capability traffic must share one bot.
    */
-  getIntegrationBotForService?: (
+  getBotUserForService?: (
     service: string,
   ) => { userId: string; intent: Intent } | undefined;
   isBotUserInRoom?: (roomId: string, userId: string) => boolean;

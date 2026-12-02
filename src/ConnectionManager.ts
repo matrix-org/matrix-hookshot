@@ -63,7 +63,7 @@ export class ConnectionManager extends EventEmitter {
   ): BotUser | undefined {
     if (serviceType === OpenProjectConnection.ServiceCategory) {
       const capabilityBot =
-        this.botUsersManager.getIntegrationBotForService(serviceType);
+        this.botUsersManager.getBotUserForService(serviceType);
       if (
         capabilityBot &&
         this.botUsersManager.isBotUserInRoom(roomId, capabilityBot.userId)
@@ -84,7 +84,7 @@ export class ConnectionManager extends EventEmitter {
     }
 
     const capabilityBot =
-      this.botUsersManager.getIntegrationBotForService(serviceType);
+      this.botUsersManager.getBotUserForService(serviceType);
     if (
       !capabilityBot ||
       this.botUsersManager.isBotUserInRoom(roomId, capabilityBot.userId)
@@ -208,8 +208,8 @@ export class ConnectionManager extends EventEmitter {
           storage: this.storage,
           github: this.github,
           getAllConnectionsOfType: this.getAllConnectionsOfType.bind(this),
-          getIntegrationBotForService:
-            this.botUsersManager.getIntegrationBotForService.bind(
+          getBotUserForService:
+            this.botUsersManager.getBotUserForService.bind(
               this.botUsersManager,
             ),
           isBotUserInRoom: this.botUsersManager.isBotUserInRoom.bind(
