@@ -55,6 +55,31 @@ function createServices(
 }
 
 describe("authenticated Hookshot probe", () => {
+  it.each([
+    ["1.5.0", "ok"],
+    ["2.0.0", "not_authorized"],
+  ] as const)(
+    "checks the handler's schema range for %s",
+    async (version, result) => {
+      const handler = createAuthenticatedProbeHandler(
+        createServices({
+          getAnchorEvent: vi.fn().mockResolvedValue({
+            ...validAnchor,
+            content: {
+              ...validAnchor.content,
+              "org.matrix.matrix-hookshot.openproject.schema_version": version,
+            },
+          }),
+        }),
+      );
+      const response = await handler(request, {
+        sender,
+        recipientBotUserId: botUserId,
+      });
+      expect(response.result).toBe(result);
+    },
+  );
+
   it("returns connected for a room member with an OpenProject connection", async () => {
     const services = createServices();
     const handler = createAuthenticatedProbeHandler(services);

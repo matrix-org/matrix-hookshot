@@ -6,12 +6,10 @@ import type {
   HookshotProbeHandler,
   HookshotProbeContext,
 } from "./ToDeviceReceiver";
-import {
-  OPENPROJECT_ANCHOR_EVENT_KIND,
-  OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "@matrix-hookshot/common/openproject";
+import { OPENPROJECT_ANCHOR_EVENT_KIND } from "@matrix-hookshot/common/openproject";
 
-export const OPENPROJECT_INTEGRATION_ID = "openproject";
+const OPENPROJECT_INTEGRATION_ID = "openproject";
+const SUPPORTED_OPENPROJECT_SCHEMA = "^1.0.0";
 
 interface AnchorEvent {
   // The SDK event response omits room_id; the lookup is scoped by the request path.
@@ -67,7 +65,7 @@ function isValidAnchor(
     isVersionedHookshotAnchorEventContent(
       event.content,
       request.integration_id,
-      OPENPROJECT_EVENT_SCHEMA_VERSION,
+      SUPPORTED_OPENPROJECT_SCHEMA,
       OPENPROJECT_ANCHOR_EVENT_KIND,
     )
   );

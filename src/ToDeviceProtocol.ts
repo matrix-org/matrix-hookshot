@@ -1,4 +1,5 @@
 import { MatrixUser } from "matrix-appservice-bridge";
+import { isVersionInRange } from "@matrix-hookshot/common/version";
 
 export const HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE =
   "org.matrix.matrix-hookshot.capabilities.probe";
@@ -183,7 +184,7 @@ export function isHookshotCapabilitiesProbeResponse(
 export function isVersionedHookshotAnchorEventContent(
   value: unknown,
   integrationId: HookshotIntegrationId,
-  expectedSchemaVersion: number,
+  supportedSchemaRange: string,
   expectedEventKind: string,
 ): boolean {
   if (!isRecord(value) || !isHookshotIntegrationId(integrationId)) {
@@ -192,7 +193,9 @@ export function isVersionedHookshotAnchorEventContent(
 
   const integrationNamespace = `${HOOKSHOT_EVENT_NAMESPACE}.${integrationId}`;
   return (
-    value[`${integrationNamespace}.schema_version`] === expectedSchemaVersion &&
-    value[`${integrationNamespace}.event_kind`] === expectedEventKind
+    isVersionInRange(
+      value[`${integrationNamespace}.schema_version`],
+      supportedSchemaRange,
+    ) && value[`${integrationNamespace}.event_kind`] === expectedEventKind
   );
 }

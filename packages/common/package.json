@@ -7,12 +7,20 @@
     "./openproject": {
       "types": "./lib/openproject.d.ts",
       "default": "./lib/openproject.js"
+    },
+    "./version": {
+      "types": "./lib/version.d.ts",
+      "default": "./lib/version.js"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@types/semver": "^7.8.0",
     "typescript": "catalog:"
+  },
+  "dependencies": {
+    "semver": "^7.8.6"
   }
 }

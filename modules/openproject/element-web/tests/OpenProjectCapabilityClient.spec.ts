@@ -117,8 +117,7 @@ describe("OpenProjectCapabilityClient", () => {
     expect(
       isOpenProjectAnchorContent({
         ...anchorContent,
-        "org.matrix.matrix-hookshot.openproject.schema_version":
-          OPENPROJECT_EVENT_SCHEMA_VERSION + 1,
+        "org.matrix.matrix-hookshot.openproject.schema_version": "2.0.0",
       }),
     ).toBe(false);
 
@@ -128,6 +127,24 @@ describe("OpenProjectCapabilityClient", () => {
         v: 2,
       }),
     ).toBe(false);
+  });
+
+  it.each([
+    ["1.3.0", true],
+    ["1.0.1+build.2", true],
+    [1, true],
+    [1.5, false],
+    ["2.0.0", false],
+    ["1.0.0-rc.1", false],
+    ["1.01.0", false],
+    [null, false],
+  ])("checks anchor schema version %s", (version, compatible) => {
+    expect(
+      isOpenProjectAnchorContent({
+        ...anchorContent,
+        "org.matrix.matrix-hookshot.openproject.schema_version": version,
+      }),
+    ).toBe(compatible);
   });
 
   it("subscribes before sending the version 1 probe to the wildcard device", async () => {

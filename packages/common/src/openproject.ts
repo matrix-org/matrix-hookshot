@@ -1,5 +1,5 @@
-/** Compatibility constants for OpenProject timeline event content. */
-export const OPENPROJECT_EVENT_SCHEMA_VERSION = 1 as const;
+/** Version emitted in new OpenProject timeline events. */
+export const OPENPROJECT_EVENT_SCHEMA_VERSION = "1.0.0" as const;
 export const OPENPROJECT_ANCHOR_EVENT_KIND = "anchor" as const;
 
 /**
@@ -66,7 +66,7 @@ export interface OpenProjectContent {
 }
 
 export interface OpenProjectAnchorContent extends OpenProjectContent {
-  "org.matrix.matrix-hookshot.openproject.schema_version": typeof OPENPROJECT_EVENT_SCHEMA_VERSION;
+  "org.matrix.matrix-hookshot.openproject.schema_version": string | number;
   "org.matrix.matrix-hookshot.openproject.event_kind": typeof OPENPROJECT_ANCHOR_EVENT_KIND;
 }
 
