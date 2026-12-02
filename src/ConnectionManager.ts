@@ -75,6 +75,12 @@ export class ConnectionManager extends EventEmitter {
     return this.botUsersManager.getBotUserInRoom(roomId, serviceType);
   }
 
+  /**
+   * During connection restoration, invite the selected OpenProject bot if it
+   * is not joined, using another configured bot already in the room. If no
+   * bot can invite it or the invite fails, the connection remains disabled
+   * until the selected bot joins. Other services need no invitation here.
+   */
   private async inviteIntegrationBotIfNeeded(
     roomId: string,
     serviceType: string,
