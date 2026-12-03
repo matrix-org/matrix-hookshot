@@ -1,3 +1,10 @@
+/** Identifies OpenProject in the Hookshot to-device protocol. */
+export const OPENPROJECT_INTEGRATION_ID = "openproject" as const;
+/** Version emitted in new OpenProject timeline events. */
+export const OPENPROJECT_EVENT_SCHEMA_VERSION = "1.0.0" as const;
+/** Identifies an actionable OpenProject work-package anchor event. */
+export const OPENPROJECT_ANCHOR_EVENT_KIND = "anchor" as const;
+
 /**
  * The Matrix event DTOs emitted by Hookshot for OpenProject work packages.
  *
@@ -60,3 +67,20 @@ export interface OpenProjectContent {
   };
   "org.matrix.matrix-hookshot.openproject.work_package.changed"?: OpenProjectWorkPackageChanges;
 }
+
+export interface OpenProjectAnchorContent extends OpenProjectContent {
+  "org.matrix.matrix-hookshot.openproject.schema_version": string | number;
+  "org.matrix.matrix-hookshot.openproject.event_kind": typeof OPENPROJECT_ANCHOR_EVENT_KIND;
+}
+
+/** Full work-package events emitted by the bridge. */
+export interface OpenProjectWorkPackageMatrixEvent extends OpenProjectContent {
+  "org.matrix.matrix-hookshot.openproject.work_package": OpenProjectWorkPackageContent;
+  "org.matrix.matrix-hookshot.openproject.project": NonNullable<
+    OpenProjectContent["org.matrix.matrix-hookshot.openproject.project"]
+  >;
+  external_url: string;
+}
+
+export type OpenProjectWorkPackageAnchorMatrixEvent =
+  OpenProjectWorkPackageMatrixEvent & OpenProjectAnchorContent;
