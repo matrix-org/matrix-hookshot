@@ -8,6 +8,6 @@ export default defineConfig({
     typecheck: {
       enabled: true,
     },
-    include: ['tests/**/*.spec.ts', 'web/tests/**/*.spec.ts'],
+    include: ['tests/**/*.spec.ts', 'web/tests/**/*.spec.ts', 'scripts/i18n/**/*.spec.mjs'],
   },
 })

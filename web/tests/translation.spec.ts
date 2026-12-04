@@ -1,0 +1,86 @@
+import { h } from "preact";
+import render from "preact-render-to-string";
+import { describe, expect, it } from "vitest";
+import english from "../../i18n/en.json";
+import {
+  TranslationProvider,
+  useTranslation,
+} from "../i18n/TranslationProvider";
+import { Translated } from "./fixtures/Translated";
+
+describe("widget translation API", () => {
+  it("renders a catalog message through the provider", () => {
+    expect(
+      render(
+        h(
+          TranslationProvider,
+          { catalog: english, locale: "en" },
+          h(Translated, {}),
+        ),
+      ),
+    ).toBe("<span>Integrations</span>");
+  });
+
+  it("formats arguments and plurals using the supplied catalog and locale", () => {
+    const catalog = {
+      example: {
+        greeting: "Bonjour {name}",
+        count: "{count, plural, one {# élément} other {# éléments}}",
+        number: "{value, number}",
+      },
+    };
+    function Example() {
+      const { t } = useTranslation("example");
+      return h(
+        "span",
+        {},
+        `${t("greeting", { name: "Sam" })}: ${t("count", { count: 2 })} / ${t("number", { value: 1234.5 })}`,
+      );
+    }
+    expect(
+      render(
+        h(TranslationProvider, { catalog, locale: "fr-FR" }, h(Example, {})),
+      ),
+    ).toBe("<span>Bonjour Sam: 2 éléments / 1\u202f234,5</span>");
+  });
+
+  it("keeps message lookup within the requested scope", () => {
+    const catalog = {
+      common: { widget: { action: { save: "Save" } } },
+      openproject: { widget: { action: { save: "Save project" } } },
+    };
+    function Example() {
+      const { t } = useTranslation("openproject.widget");
+      const { t: common } = useTranslation("common.widget");
+      return h("span", {}, `${t("action.save")} / ${common("action.save")}`);
+    }
+    expect(
+      render(h(TranslationProvider, { catalog, locale: "en" }, h(Example, {}))),
+    ).toBe("<span>Save project / Save</span>");
+
+    function Missing() {
+      const { t } = useTranslation("common.widget");
+      return h("span", {}, t("action.missing"));
+    }
+    expect(() =>
+      render(h(TranslationProvider, { catalog, locale: "en" }, h(Missing, {}))),
+    ).toThrow("Unknown translation message: common.widget.action.missing");
+  });
+
+  it("reports missing providers and message IDs", () => {
+    expect(() => render(h(Translated, {}))).toThrow(
+      "TranslationProvider is missing",
+    );
+    expect(() =>
+      render(
+        h(
+          TranslationProvider,
+          { catalog: {}, locale: "en" },
+          h(Translated, {}),
+        ),
+      ),
+    ).toThrow(
+      "Unknown translation message: common.widget.room_config.integrations",
+    );
+  });
+});
