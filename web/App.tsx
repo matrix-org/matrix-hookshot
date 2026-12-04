@@ -11,7 +11,11 @@ import { LoadingSpinner } from "./components/elements/LoadingSpinner";
 import AdminSettings from "./components/AdminSettings";
 import RoomConfigView from "./components/RoomConfigView";
 import { Alert } from "@vector-im/compound-web";
-import { BridgeContext } from "./context";
+import { BridgeContext, LocaleContext } from "./context";
+import {
+  resolveFormattingLocale,
+  resolveMessageLanguage,
+} from "./utils/locale";
 
 interface IMinimalState {
   error: string | null;
@@ -29,6 +33,7 @@ interface ICompleteState extends IMinimalState {
   kind: "invite" | "admin" | "roomConfig";
   widgetApi: WA.WidgetApi;
   bridgeApi: BridgeAPI;
+  locale: string;
 }
 
 type IState = IMinimalState | ICompleteState;
@@ -60,6 +65,18 @@ export default class App extends Component<Record<string, never>, IState> {
     try {
       // Start widgeting
       const qs = parseFragment();
+      // English is the only message language until catalogs are introduced.
+      const { languagePreference, messageLanguage } = resolveMessageLanguage(
+        qs.get("clientLanguage"),
+        navigator.languages?.length
+          ? navigator.languages
+          : [navigator.language],
+        ["en"],
+      );
+      const locale = resolveFormattingLocale(
+        languagePreference,
+        messageLanguage,
+      );
       const widgetId = assertParam(qs, "widgetId");
       const roomId = assertParam(qs, "roomId");
       const widgetKind = qs.get("kind") as "invite" | "admin" | "roomConfig";
@@ -122,6 +139,7 @@ export default class App extends Component<Record<string, never>, IState> {
         busy: false,
         widgetApi,
         bridgeApi,
+        locale,
       });
     } catch (ex) {
       console.error(`Failed to set up widget:`, ex);
@@ -203,9 +221,11 @@ export default class App extends Component<Record<string, never>, IState> {
 
     return (
       <div style={style}>
-        <BridgeContext.Provider value={{ bridgeApi: this.state.bridgeApi }}>
-          {content}
-        </BridgeContext.Provider>
+        <LocaleContext.Provider value={this.state.locale}>
+          <BridgeContext.Provider value={{ bridgeApi: this.state.bridgeApi }}>
+            {content}
+          </BridgeContext.Provider>
+        </LocaleContext.Provider>
       </div>
     );
   }
