@@ -28,17 +28,20 @@ vi.mock("../components/roomConfig/RoomConfig", async () => {
 import FeedsConfig from "../components/roomConfig/FeedsConfig";
 
 describe("feed recent results", () => {
-  it.each(["fr-CA", "sv-SE"])("formats the timestamp using %s", (locale) => {
-    const output = renderToString(
-      h(
-        LocaleContext.Provider,
-        { value: locale },
-        h(FeedsConfig, { roomId: "!room:example.org", showHeader: true }),
-      ),
-    );
-    expect(output).toContain(
-      new Date("2024-01-02T15:04:05Z").toLocaleString(locale),
-    );
-    expect(output).toContain("Successful fetch");
-  });
+  it.each(["en", "en-GB", "en-US"])(
+    "formats the timestamp using %s",
+    (locale) => {
+      const output = renderToString(
+        h(
+          LocaleContext.Provider,
+          { value: locale },
+          h(FeedsConfig, { roomId: "!room:example.org", showHeader: true }),
+        ),
+      );
+      expect(output).toContain(
+        new Date("2024-01-02T15:04:05Z").toLocaleString(locale),
+      );
+      expect(output).toContain("Successful fetch");
+    },
+  );
 });

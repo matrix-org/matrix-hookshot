@@ -1,34 +1,118 @@
 import { describe, expect, it } from "vitest";
-import { resolveLocale } from "../utils/locale";
+import {
+  resolveFormattingLocale,
+  resolveLanguagePreference,
+  resolveMessageLanguage,
+} from "../utils/locale";
 
 describe("widget locale resolution", () => {
   it("prefers and canonicalizes the client language", () => {
-    expect(resolveLocale("fr-ca", ["de-DE"])).toBe("fr-CA");
+    expect(resolveLanguagePreference("fr-ca", ["de-DE"])).toBe("fr-CA");
   });
 
   it("uses valid client locales independently of message catalogs", () => {
-    expect(resolveLocale("ja-JP", ["en"])).toBe("ja-JP");
+    expect(resolveLanguagePreference("ja-JP", ["en"])).toBe("ja-JP");
   });
 
   it("uses the first valid browser preference when the client value is invalid", () => {
-    expect(resolveLocale("en_US", ["not_a_locale", "sv-se", "de-DE"])).toBe(
-      "sv-SE",
-    );
+    expect(
+      resolveLanguagePreference("en_US", ["not_a_locale", "sv-se", "de-DE"]),
+    ).toBe("sv-SE");
   });
 
   it("treats an unsubstituted placeholder as unavailable", () => {
     expect(
-      resolveLocale("$org.matrix.msc2873.client_language", ["fr-FR"]),
+      resolveLanguagePreference("$org.matrix.msc2873.client_language", [
+        "fr-FR",
+      ]),
     ).toBe("fr-FR");
   });
 
   it("uses browser preferences when the client value is missing", () => {
-    expect(resolveLocale(null, ["de-DE"])).toBe("de-DE");
-    expect(resolveLocale("", ["de-DE"])).toBe("de-DE");
+    expect(resolveLanguagePreference(null, ["de-DE"])).toBe("de-DE");
+    expect(resolveLanguagePreference("", ["de-DE"])).toBe("de-DE");
   });
 
   it("falls back to English when no valid locale is available", () => {
-    expect(resolveLocale()).toBe("en");
-    expect(resolveLocale("en_US", ["not_a_locale", ""])).toBe("en");
+    expect(resolveLanguagePreference()).toBe("en");
+    expect(resolveLanguagePreference("en_US", ["not_a_locale", ""])).toBe("en");
+  });
+});
+
+describe("message language selection", () => {
+  it("matches an explicit client language exactly and does not use a regional sibling", () => {
+    expect(resolveMessageLanguage("en-US", ["en-GB"], ["en", "en-GB"])).toEqual(
+      {
+        languagePreference: "en-US",
+        messageLanguage: "en",
+      },
+    );
+    expect(resolveMessageLanguage("fr-CA", ["fr"], ["en", "fr"])).toEqual({
+      languagePreference: "fr-CA",
+      messageLanguage: "en",
+    });
+  });
+
+  it("selects an exact client catalog case-insensitively", () => {
+    expect(resolveMessageLanguage("fr-ca", [], ["en", "fr-CA"])).toEqual({
+      languagePreference: "fr-CA",
+      messageLanguage: "fr-CA",
+    });
+  });
+
+  it("tries browser languages in order, with a base language fallback", () => {
+    expect(
+      resolveMessageLanguage(
+        null,
+        ["de-DE", "fr-CA", "en-GB"],
+        ["en", "fr", "en-GB"],
+      ),
+    ).toEqual({
+      languagePreference: "fr-CA",
+      messageLanguage: "fr",
+    });
+    expect(
+      resolveMessageLanguage(null, ["fr-CA"], ["en", "fr", "fr-CA"]),
+    ).toEqual({
+      languagePreference: "fr-CA",
+      messageLanguage: "fr-CA",
+    });
+  });
+
+  it("falls back to English when no browser language matches", () => {
+    expect(
+      resolveMessageLanguage(
+        "$org.matrix.msc2873.client_language",
+        ["sv-SE"],
+        ["en", "en-GB"],
+      ),
+    ).toEqual({
+      languagePreference: "sv-SE",
+      messageLanguage: "en",
+    });
+  });
+});
+
+describe("formatting locale", () => {
+  it.each([
+    ["en-GB", "en", "en-GB"],
+    ["en-US", "en", "en-US"],
+    ["fr-CA", "fr", "fr-CA"],
+    ["fr-CA", "en", "en"],
+    ["sv-SE", "en", "en"],
+    ["invalid_locale", "fr", "fr"],
+    ["", "en", "en"],
+    ["fr-CA", "invalid_locale", "en"],
+  ])(
+    "uses %s with message language %s as %s",
+    (preference, language, expected) => {
+      expect(resolveFormattingLocale(preference, language)).toBe(expected);
+    },
+  );
+
+  it("does not replace a valid unsupported client preference with a browser preference", () => {
+    const preference = resolveLanguagePreference("fr-CA", ["en-GB"]);
+    expect(preference).toBe("fr-CA");
+    expect(resolveFormattingLocale(preference, "en")).toBe("en");
   });
 });
