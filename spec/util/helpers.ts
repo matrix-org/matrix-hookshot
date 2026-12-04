@@ -39,6 +39,25 @@ export async function createInboundConnection(
   // Get the DM room so we can get the token.
   const dmRoomId = await user.dms.getOrCreateDm(botMxid);
 
+  // A joined bot does not necessarily mean that the bridge has registered the
+  // DM as an admin room. Probe until an admin command receives a response.
+  const ready = user.waitForRoomEvent({
+    sender: botMxid,
+    eventType: "m.room.message",
+    roomId: dmRoomId,
+    body: "Command not understood. For a list of commands, try `help`.",
+  });
+  const probe = () => user.sendText(dmRoomId, "hookshot-admin-room-ready");
+  const probeTimer = setInterval(() => {
+    void probe().catch(() => {});
+  }, 500);
+  try {
+    await probe();
+    await ready;
+  } finally {
+    clearInterval(probeTimer);
+  }
+
   await user.sendText(
     roomId,
     "!hookshot webhook test" + (duration ? ` ${duration}` : ""),
@@ -46,12 +65,20 @@ export async function createInboundConnection(
   // Test the contents of this.
   await connectionEvent;
 
-  const msgPromise = user.waitForRoomEvent({
-    sender: botMxid,
-    eventType: "m.room.message",
-    roomId: dmRoomId,
-  });
-  const { data: msgData } = await msgPromise;
+  const msgData = await user.waitForEvent(
+    "room.event",
+    (
+      eventRoomId: string,
+      event: { sender: string; type: string; content: { body?: string } },
+    ) =>
+      eventRoomId === dmRoomId &&
+      event.sender === botMxid &&
+      event.type === "m.room.message" &&
+      event.content.body?.startsWith('You have bridged the webhook "test" in ')
+        ? event
+        : undefined,
+    `Timed out waiting for webhook URL in ${dmRoomId}`,
+  );
   const msgContent = msgData.content as unknown as TextualMessageEventContent;
   const [_unused1, _unused2, url] = msgContent.body.split("\n");
   return url;
