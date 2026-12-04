@@ -3,6 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useContext, useMemo } from "preact/hooks";
 import { IntlMessageFormat } from "intl-messageformat";
 import type { PrimitiveType } from "intl-messageformat";
+import english from "../../i18n/en.json";
 
 export interface MessageCatalog {
   readonly [key: string]: string | MessageCatalog;
@@ -25,25 +26,33 @@ export function TranslationProvider({
   children?: ComponentChildren;
 }) {
   const translation = useMemo<Translation>(() => {
+    // Reuse parsed ICU messages until the catalog or formatting locale changes.
     const formatters = new Map<string, IntlMessageFormat>();
     return {
       t(id, values) {
         let formatter = formatters.get(id);
         if (!formatter) {
-          let message: string | MessageCatalog = catalog;
-          for (const key of id.split(".")) {
-            if (typeof message === "string" || !Object.hasOwn(message, key)) {
-              throw new Error(`Unknown translation message: ${id}`);
+          // Message IDs are dotted paths through the nested catalog.
+          const lookup = (source: MessageCatalog) => {
+            let message: string | MessageCatalog = source;
+            for (const key of id.split(".")) {
+              if (typeof message === "string" || !Object.hasOwn(message, key)) {
+                return undefined;
+              }
+              message = message[key];
             }
-            message = message[key];
-          }
-          if (typeof message !== "string") {
+            return typeof message === "string" ? message : undefined;
+          };
+          // Translations may be incomplete; unknown English IDs remain errors.
+          const message = lookup(catalog) ?? lookup(english);
+          if (message === undefined) {
             throw new Error(`Unknown translation message: ${id}`);
           }
           formatter = new IntlMessageFormat(message, locale);
           formatters.set(id, formatter);
         }
         const result = formatter.format(values);
+        // This API returns plain text; rich-text formatting needs a separate API.
         if (typeof result !== "string") {
           throw new Error(`Translation message is not plain text: ${id}`);
         }

@@ -2,6 +2,7 @@ import { h } from "preact";
 import render from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import english from "../../i18n/en.json";
+import french from "./fixtures/catalogs/fr.json";
 import {
   TranslationProvider,
   useTranslation,
@@ -44,6 +45,26 @@ describe("widget translation API", () => {
     ).toBe("<span>Bonjour Sam: 2 éléments / 1\u202f234,5</span>");
   });
 
+  it("falls back to English for a missing message in an incomplete catalog", () => {
+    function Example() {
+      const { t } = useTranslation("common.widget.room_config");
+      return h(
+        "span",
+        {},
+        `${t("integrations")} / ${t("browse_integrations")}`,
+      );
+    }
+    expect(
+      render(
+        h(
+          TranslationProvider,
+          { catalog: french, locale: "fr" },
+          h(Example, {}),
+        ),
+      ),
+    ).toBe("<span>Intégrations / Browse integrations</span>");
+  });
+
   it("keeps message lookup within the requested scope", () => {
     const catalog = {
       common: { widget: { action: { save: "Save" } } },
@@ -70,17 +91,6 @@ describe("widget translation API", () => {
   it("reports missing providers and message IDs", () => {
     expect(() => render(h(Translated, {}))).toThrow(
       "TranslationProvider is missing",
-    );
-    expect(() =>
-      render(
-        h(
-          TranslationProvider,
-          { catalog: {}, locale: "en" },
-          h(Translated, {}),
-        ),
-      ),
-    ).toThrow(
-      "Unknown translation message: common.widget.room_config.integrations",
     );
   });
 });

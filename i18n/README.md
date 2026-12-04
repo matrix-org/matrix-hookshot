@@ -53,5 +53,7 @@ and checks translated placeholders against English. The widget build runs this
 validation too, without a translation service. The Vitest suite tests the
 validator, renders a Preact fixture with FormatJS, and builds that fixture with
 Vite in memory. Catalog JSON is maintained directly;
-there is no extraction step or generated catalog to commit. Vite bundles imported
-catalogs and the FormatJS runtime into the widget's normal `public/` build.
+there is no extraction step or generated catalog to commit. The Vite catalog plugin
+discovers every JSON file in this directory at build time and bundles it into
+the widget. Restart the dev server after adding or removing a catalog. Missing
+translated messages use the English source.
