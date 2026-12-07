@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { parse, TYPE } from "@formatjs/icu-messageformat-parser";
 
 // Collect the runtime arguments from every branch, including rich-text tags.
-function argumentsFor(message) {
+function argumentsFor(elements) {
   const args = new Map();
   function add(name, kind) {
     const kinds = args.get(name) ?? new Set();
@@ -31,8 +31,14 @@ function argumentsFor(message) {
             element.value,
             element.type === TYPE.select ? "select" : element.pluralType,
           );
-          for (const option of Object.values(element.options))
+          for (const [selector, option] of Object.entries(element.options)) {
+            if (
+              element.type === TYPE.plural &&
+              !/^(zero|one|two|few|many|other|=-?\d+)$/.test(selector)
+            )
+              throw new Error(`invalid plural selector ${selector}`);
             visit(option.value);
+          }
           break;
         case TYPE.tag:
           add(element.value, "tag");
@@ -41,10 +47,111 @@ function argumentsFor(message) {
       }
     }
   }
-  visit(parse(message));
+  visit(elements);
   return [...args]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, kinds]) => [name, [...kinds].sort()]);
+}
+
+// Compare placeholders within each branch, while allowing messages and tags to
+// be reordered. Choices nested inside tags still belong to the same scope.
+function scopeFor(elements) {
+  const args = new Map();
+  const choices = [];
+  function add(name, kind) {
+    const kinds = args.get(name) ?? new Set();
+    kinds.add(kind);
+    args.set(name, kinds);
+  }
+  function visit(items) {
+    for (const item of items) {
+      switch (item.type) {
+        case TYPE.argument:
+          add(item.value, "argument");
+          break;
+        case TYPE.number:
+        case TYPE.date:
+        case TYPE.time:
+          add(item.value, ["number", "date", "time"][item.type - TYPE.number]);
+          break;
+        case TYPE.select:
+        case TYPE.plural:
+          add(
+            item.value,
+            item.type === TYPE.select ? "select" : item.pluralType,
+          );
+          choices.push(item);
+          break;
+        case TYPE.tag:
+          add(item.value, "tag");
+          visit(item.children);
+          break;
+      }
+    }
+  }
+  visit(elements);
+  return {
+    args: JSON.stringify(
+      [...args]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, kinds]) => [name, [...kinds].sort()]),
+    ),
+    choices,
+  };
+}
+
+function compatibleBranches(source, translation) {
+  const expected = scopeFor(source);
+  const actual = scopeFor(translation);
+  if (
+    expected.args !== actual.args ||
+    expected.choices.length !== actual.choices.length
+  )
+    return false;
+
+  function compatibleChoice(left, right) {
+    if (left.type !== right.type || left.value !== right.value) return false;
+    const sourceKeys = Object.keys(left.options);
+    const translatedKeys = Object.keys(right.options);
+    if (left.type === TYPE.select) {
+      if (
+        sourceKeys.length !== translatedKeys.length ||
+        sourceKeys.some((key) => !Object.hasOwn(right.options, key))
+      )
+        return false;
+    } else {
+      if (left.pluralType !== right.pluralType || left.offset !== right.offset)
+        return false;
+      const sourceExplicit = sourceKeys.filter((key) => key.startsWith("="));
+      const translatedExplicit = translatedKeys.filter((key) =>
+        key.startsWith("="),
+      );
+      if (
+        sourceExplicit.length !== translatedExplicit.length ||
+        sourceExplicit.some((key) => !Object.hasOwn(right.options, key))
+      )
+        return false;
+    }
+    return translatedKeys.every((key) => {
+      const sourceOption = left.options[key] ?? left.options.other;
+      return compatibleBranches(sourceOption.value, right.options[key].value);
+    });
+  }
+
+  // The same selector can appear more than once, so match choices by content
+  // rather than relying on their order in the translated message.
+  function match(index, remaining) {
+    if (index === expected.choices.length) return true;
+    return remaining.some(
+      (choice, i) =>
+        compatibleChoice(expected.choices[index], choice) &&
+        match(
+          index + 1,
+          remaining.filter((_, j) => i !== j),
+        ),
+    );
+  }
+  return match(0, actual.choices);
 }
 
 function flatten(catalog, prefix = "") {
@@ -65,9 +172,11 @@ export function validateCatalogs(source, translation, name = "catalog") {
   const english = flatten(source);
   const messages = flatten(translation);
   const sourceArguments = {};
+  const sourceElements = {};
   for (const [id, message] of Object.entries(english)) {
     try {
-      sourceArguments[id] = argumentsFor(message);
+      sourceElements[id] = parse(message);
+      sourceArguments[id] = argumentsFor(sourceElements[id]);
     } catch (error) {
       throw new Error(`en: ${id}: ${error.message}`);
     }
@@ -75,15 +184,21 @@ export function validateCatalogs(source, translation, name = "catalog") {
   for (const [id, message] of Object.entries(messages)) {
     if (!Object.hasOwn(english, id))
       throw new Error(`${name}: unknown message ${id}`);
-    let args;
+    let args, elements;
     try {
-      args = argumentsFor(message);
+      elements = parse(message);
+      args = argumentsFor(elements);
     } catch (error) {
       throw new Error(`${name}: ${id}: ${error.message}`);
     }
     if (JSON.stringify(args) !== JSON.stringify(sourceArguments[id])) {
       throw new Error(
         `${name}: ${id}: incompatible placeholders (expected ${JSON.stringify(sourceArguments[id])}, got ${JSON.stringify(args)})`,
+      );
+    }
+    if (!compatibleBranches(sourceElements[id], elements)) {
+      throw new Error(
+        `${name}: ${id}: incompatible placeholders or selectors in branches`,
       );
     }
   }
