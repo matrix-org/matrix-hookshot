@@ -41,6 +41,15 @@
       "events": {
         "choose": "Choose which event should send a notification to the room"
       },
+      "oauth": {
+        "error_title": "Could not connect your {service} {kind, select, account {account} organisation {organisation} other {{kind}}} to Hookshot.",
+        "pending_message": "You will need to wait for an administrator of the {service} {kind, select, account {account} organisation {organisation} other {{kind}}} instance to approve the new installation. If you think this is a mistake, contact the administrator of your organisation.",
+        "pending_title": "The connection to your {service} {kind, select, account {account} organisation {organisation} other {{kind}}} is pending.",
+        "success_message": "You may close this window.",
+        "success_title": "Your {service} {kind, select, account {account} organisation {organisation} other {{kind}}} has been connected.",
+        "unknown_message": "This is an unknown state, you may need to contact your systems administrator.",
+        "unknown_title": "The connection to your {service} {kind, select, account {account} organisation {organisation} other {{kind}}} is {result}."
+      },
       "room_config": {
         "browse_integrations": "Browse integrations",
         "integrations": "Integrations",
