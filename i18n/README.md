@@ -48,6 +48,17 @@ For interpolation, pass values as the second argument, for example
 formatting locale and caches message formatters. The widget and OAuth entry
 points initialize the provider before rendering. The `t` API returns plain text.
 Use the `locale` returned by `useTranslation` for locale-aware formatting.
+For messages containing rich-text tags, use `rich` and provide a function for
+each tag. Keep the whole sentence in the catalog so translations can reorder
+its parts:
+
+```json
+{ "help": "Read the <link>help page</link> for more information." }
+```
+
+```tsx
+rich("help", { link: (chunks) => <a href="/help">{chunks}</a> });
+```
 
 Run `pnpm run validate-i18n` after editing catalogs. It parses every ICU message
 and checks translated placeholders against English. The widget build runs this

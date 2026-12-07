@@ -45,6 +45,30 @@ describe("widget translation API", () => {
     ).toBe("<span>fr-FR: Bonjour Sam: 2 éléments / 1\u202f234,5</span>");
   });
 
+  it("renders reorderable rich text with interpolated and plural messages", () => {
+    const catalog = {
+      example: {
+        summary:
+          "{name} has {count, plural, one {# item} other {# items}}. <link>View items</link>",
+      },
+    };
+    function Example() {
+      const { rich } = useTranslation("example");
+      return h(
+        "p",
+        {},
+        rich("summary", {
+          name: "Sam",
+          count: 2,
+          link: (chunks) => h("a", { href: "/items" }, chunks),
+        }),
+      );
+    }
+    expect(
+      render(h(TranslationProvider, { catalog, locale: "en" }, h(Example, {}))),
+    ).toBe('<p>Sam has 2 items. <a href="/items">View items</a></p>');
+  });
+
   it("falls back to English for a missing message in an incomplete catalog", () => {
     function Example() {
       const { t } = useTranslation("common.widget.room_config");

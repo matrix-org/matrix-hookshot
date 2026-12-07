@@ -2,8 +2,9 @@
   "common": {
     "widget": {
       "room_config": {
+        "browse_integrations": "Browse integrations",
         "integrations": "Integrations",
-        "browse_integrations": "Browse integrations"
+        "loading": "loading"
       }
     }
   }
