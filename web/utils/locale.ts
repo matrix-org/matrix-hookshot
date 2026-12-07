@@ -29,10 +29,10 @@ export function resolveLanguagePreference(
  * match a catalog exactly, ignoring case. If it has no catalog, messages fall
  * back to English; browser preferences are not considered. If the client value
  * is missing or invalid, browser preferences are checked in order. For each
- * two-part preference, the exact catalog is tried before its base language.
- * When both parts are identical, only the base language is tried. Other tags
- * are matched exactly, and a different regional catalog is never selected as a
- * sibling. If no preference matches, messages fall back to English.
+ * preference, the exact catalog is tried before its base language.
+ * When both parts of a two-part tag are identical, only the base language is
+ * tried. A different regional catalog is never selected as a sibling. If no
+ * preference matches, messages fall back to English.
  *
  * The returned languagePreference is the canonical client language or the
  * browser preference that matched a catalog. If no browser preference matches,
@@ -63,12 +63,14 @@ export function resolveMessageLanguage(
     .filter((value) => value !== undefined);
   for (const preference of preferences) {
     const parts = preference.toLowerCase().split("-");
+    // Locale IDs can include a language, script, region, variants and extensions
+    // (for example, zh-Hant-TW): https://unicode.org/reports/tr35/#Unicode_Language_and_Locale_Identifiers
+    // Our browser matching policy tries the exact ID, then its language subtag.
+    const baseLanguage = new Intl.Locale(preference).language.toLowerCase();
     const candidates =
       parts.length === 2 && parts[0] === parts[1]
-        ? [parts[0]]
-        : parts.length === 2
-          ? [preference.toLowerCase(), parts[0]]
-          : [preference.toLowerCase()];
+        ? [baseLanguage]
+        : [preference.toLowerCase(), baseLanguage];
     for (const candidate of candidates) {
       const messageLanguage = available.get(candidate);
       if (messageLanguage)
