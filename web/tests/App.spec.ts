@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { h } from "preact";
+import renderToString from "preact-render-to-string";
+import { useTranslation } from "../i18n/TranslationProvider";
 
 vi.mock("matrix-widget-api", () => ({
   default: {
@@ -34,9 +37,25 @@ vi.mock("../BridgeAPI", () => ({
 vi.mock("../components/AdminSettings", () => ({ default: () => null }));
 vi.mock("../components/RoomConfigView", () => ({ default: () => null }));
 vi.mock("../components/elements/LoadingSpinner", () => ({
-  LoadingSpinner: () => null,
+  LoadingSpinner: () =>
+    h(
+      "span",
+      {},
+      useTranslation("common.widget.room_config").t("integrations"),
+    ),
 }));
-vi.mock("@vector-im/compound-web", () => ({ Alert: () => null }));
+vi.mock("@vector-im/compound-web", () => ({
+  Alert: ({ title, children }: { title: string; children: unknown }) =>
+    h(
+      "div",
+      {},
+      title,
+      " ",
+      useTranslation("common.widget.room_config").t("integrations"),
+      " ",
+      children as string,
+    ),
+}));
 
 import App from "../App";
 
@@ -70,4 +89,26 @@ describe("widget locale initialization", () => {
       );
     },
   );
+
+  it("provides English fallback while loading and after setup fails", async () => {
+    vi.stubGlobal("window", { location: { hash: "#/?clientLanguage=fr" } });
+    vi.stubGlobal("navigator", { languages: ["fr"], language: "fr" });
+    const app = new App();
+    expect(renderToString(app.render())).toContain("Integrations");
+
+    const setState = vi.spyOn(app, "setState");
+    await app.componentDidMount();
+    const failure = setState.mock.calls[0][0];
+    expect(failure).toEqual({
+      error: "widgetId is not present in URL - cannot load widget",
+      busy: false,
+    });
+    app.state = failure as typeof app.state;
+    const html = renderToString(app.render());
+    expect(html).toContain("An error occured");
+    expect(html).toContain("Integrations");
+    expect(html).toContain(
+      "widgetId is not present in URL - cannot load widget",
+    );
+  });
 });

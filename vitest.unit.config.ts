@@ -1,8 +1,10 @@
 /// <reference types="vitest/config" />
 
 import { defineConfig } from 'vite'
+import { resolve } from 'node:path'
 
 export default defineConfig({
+  resolve: { alias: { '@catalogs': resolve('i18n') } },
   test: {
     setupFiles: ['tests/setup.ts'],
     typecheck: {

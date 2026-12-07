@@ -31,18 +31,18 @@ describe("widget translation API", () => {
       },
     };
     function Example() {
-      const { t } = useTranslation("example");
+      const { t, locale } = useTranslation("example");
       return h(
         "span",
         {},
-        `${t("greeting", { name: "Sam" })}: ${t("count", { count: 2 })} / ${t("number", { value: 1234.5 })}`,
+        `${locale}: ${t("greeting", { name: "Sam" })}: ${t("count", { count: 2 })} / ${t("number", { value: 1234.5 })}`,
       );
     }
     expect(
       render(
         h(TranslationProvider, { catalog, locale: "fr-FR" }, h(Example, {})),
       ),
-    ).toBe("<span>Bonjour Sam: 2 éléments / 1\u202f234,5</span>");
+    ).toBe("<span>fr-FR: Bonjour Sam: 2 éléments / 1\u202f234,5</span>");
   });
 
   it("falls back to English for a missing message in an incomplete catalog", () => {

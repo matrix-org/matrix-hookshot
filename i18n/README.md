@@ -47,6 +47,7 @@ For interpolation, pass values as the second argument, for example
 `t("greeting", { name })`. `TranslationProvider` supplies the catalog and
 formatting locale and caches message formatters. The widget and OAuth entry
 points initialize the provider before rendering. The `t` API returns plain text.
+Use the `locale` returned by `useTranslation` for locale-aware formatting.
 
 Run `pnpm run validate-i18n` after editing catalogs. It parses every ICU message
 and checks translated placeholders against English. The widget build runs this

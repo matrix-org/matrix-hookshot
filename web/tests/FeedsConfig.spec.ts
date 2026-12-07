@@ -1,7 +1,7 @@
 import { h } from "preact";
 import renderToString from "preact-render-to-string";
 import { describe, expect, it, vi } from "vitest";
-import { LocaleContext } from "../context";
+import { TranslationProvider } from "../i18n/TranslationProvider";
 
 vi.mock("../components/roomConfig/RoomConfig", async () => {
   const { h } = await import("preact");
@@ -33,8 +33,8 @@ describe("feed recent results", () => {
     (locale) => {
       const output = renderToString(
         h(
-          LocaleContext.Provider,
-          { value: locale },
+          TranslationProvider,
+          { catalog: {}, locale },
           h(FeedsConfig, { roomId: "!room:example.org", showHeader: true }),
         ),
       );

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import renderToString from "preact-render-to-string";
+import { h } from "preact";
+import { useTranslation } from "../i18n/TranslationProvider";
 
 const { render } = vi.hoisted(() => ({ render: vi.fn() }));
 vi.mock("preact", async (importOriginal) => ({
@@ -21,6 +23,7 @@ describe("standalone OAuth page", () => {
     vi.stubGlobal("window", {
       location: { search: "?service=github&result=success" },
     });
+    vi.stubGlobal("navigator", { languages: ["fr-CA"], language: "fr-CA" });
 
     await import("../oauth");
 
@@ -29,5 +32,17 @@ describe("standalone OAuth page", () => {
     const html = renderToString(render.mock.calls[0][0]);
     expect(html).toContain("Your GitHub account has been connected.");
     expect(html).toContain("You may close this window.");
+    const provider = render.mock.calls[0][0];
+    expect(provider.props.locale).toBe("en");
+    function Probe() {
+      return h(
+        "span",
+        {},
+        useTranslation("common.widget.room_config").t("integrations"),
+      );
+    }
+    expect(
+      renderToString(h(provider.type, provider.props, h(Probe, {}))),
+    ).toContain("Integrations");
   });
 });

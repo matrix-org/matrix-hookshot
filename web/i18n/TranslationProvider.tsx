@@ -10,6 +10,7 @@ export interface MessageCatalog {
 }
 
 export interface Translation {
+  readonly locale: string;
   t(id: string, values?: Record<string, PrimitiveType>): string;
 }
 
@@ -29,6 +30,7 @@ export function TranslationProvider({
     // Reuse parsed ICU messages until the catalog or formatting locale changes.
     const formatters = new Map<string, IntlMessageFormat>();
     return {
+      locale,
       t(id, values) {
         let formatter = formatters.get(id);
         if (!formatter) {
@@ -68,12 +70,18 @@ export function TranslationProvider({
   );
 }
 
-/** Access messages relative to an explicit catalog scope. */
-export function useTranslation(scope: string): Translation {
+function useTranslationContext(): Translation {
   const translation = useContext(TranslationContext);
   if (!translation) throw new Error("TranslationProvider is missing");
+  return translation;
+}
+
+/** Access messages relative to an explicit catalog scope. */
+export function useTranslation(scope: string): Translation {
+  const translation = useTranslationContext();
   return useMemo(
     () => ({
+      locale: translation.locale,
       t: (id: string, values?: Record<string, PrimitiveType>) =>
         translation.t(`${scope}.${id}`, values),
     }),

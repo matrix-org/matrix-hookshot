@@ -1,5 +1,5 @@
 import { FunctionComponent, createRef } from "preact";
-import { useCallback, useContext, useState } from "preact/hooks";
+import { useCallback, useState } from "preact/hooks";
 import { BridgeConfig } from "../../BridgeAPI";
 import {
   FeedConnectionState,
@@ -12,7 +12,7 @@ import {
 } from "./RoomConfig";
 import { Button, ButtonSet, InputField } from "../elements";
 import styles from "./FeedConnection.module.scss";
-import { LocaleContext } from "../../context";
+import { useTranslation } from "../../i18n/TranslationProvider";
 
 import FeedsIcon from "../../icons/feeds.png";
 
@@ -21,7 +21,7 @@ const DEFAULT_TEMPLATE = "New post in $FEEDNAME: $LINK";
 const FeedRecentResults: FunctionComponent<{ item: FeedResponseItem }> = ({
   item,
 }) => {
-  const locale = useContext(LocaleContext);
+  const { locale } = useTranslation("feeds.widget");
   if (!item.secrets) {
     return null;
   }

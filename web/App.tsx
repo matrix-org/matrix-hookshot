@@ -11,8 +11,9 @@ import { LoadingSpinner } from "./components/elements/LoadingSpinner";
 import AdminSettings from "./components/AdminSettings";
 import RoomConfigView from "./components/RoomConfigView";
 import { Alert } from "@vector-im/compound-web";
-import { BridgeContext, LocaleContext } from "./context";
+import { BridgeContext } from "./context";
 import { selectWebCatalog } from "./i18n/catalogs";
+import { TranslationProvider } from "./i18n/TranslationProvider";
 
 interface IMinimalState {
   error: string | null;
@@ -50,6 +51,11 @@ function assertParam(fragment: URLSearchParams, name: string) {
 }
 
 export default class App extends Component<Record<string, never>, IState> {
+  private readonly translation = selectWebCatalog(
+    parseFragment().get("clientLanguage"),
+    navigator.languages?.length ? navigator.languages : [navigator.language],
+  );
+
   constructor() {
     super();
     this.state = {
@@ -62,12 +68,6 @@ export default class App extends Component<Record<string, never>, IState> {
     try {
       // Start widgeting
       const qs = parseFragment();
-      const { locale } = selectWebCatalog(
-        qs.get("clientLanguage"),
-        navigator.languages?.length
-          ? navigator.languages
-          : [navigator.language],
-      );
       const widgetId = assertParam(qs, "widgetId");
       const roomId = assertParam(qs, "roomId");
       const widgetKind = qs.get("kind") as "invite" | "admin" | "roomConfig";
@@ -130,7 +130,7 @@ export default class App extends Component<Record<string, never>, IState> {
         busy: false,
         widgetApi,
         bridgeApi,
-        locale,
+        locale: this.translation.locale,
       });
     } catch (ex) {
       console.error(`Failed to set up widget:`, ex);
@@ -149,6 +149,17 @@ export default class App extends Component<Record<string, never>, IState> {
   }
 
   render() {
+    return (
+      <TranslationProvider
+        catalog={this.translation.catalog}
+        locale={this.translation.locale}
+      >
+        {this.renderContent()}
+      </TranslationProvider>
+    );
+  }
+
+  private renderContent() {
     const style = {
       padding:
         "embedType" in this.state &&
@@ -212,11 +223,9 @@ export default class App extends Component<Record<string, never>, IState> {
 
     return (
       <div style={style}>
-        <LocaleContext.Provider value={this.state.locale}>
-          <BridgeContext.Provider value={{ bridgeApi: this.state.bridgeApi }}>
-            {content}
-          </BridgeContext.Provider>
-        </LocaleContext.Provider>
+        <BridgeContext.Provider value={{ bridgeApi: this.state.bridgeApi }}>
+          {content}
+        </BridgeContext.Provider>
       </div>
     );
   }

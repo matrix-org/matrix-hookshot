@@ -12,5 +12,3 @@ const fakeBridgeContext = {
 };
 
 export const BridgeContext = createContext<IBridgeContext>(fakeBridgeContext);
-
-export const LocaleContext = createContext("en");
