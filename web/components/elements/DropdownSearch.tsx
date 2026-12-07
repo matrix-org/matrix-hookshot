@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import styles from "./DropdownSearch.module.scss";
 import { InputField } from "./InputField";
+import { useTranslation } from "../../i18n/TranslationProvider";
 
 interface Props<T, DI> {
   searchFn: (
@@ -56,6 +57,7 @@ export const DropdownSearch = function <T, DI>({
   onError,
   placeholder,
 }: Props<T, DI>) {
+  const { t } = useTranslation("common.widget.search");
   const selectedItem = useRef<DropItem<DI>>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [results, setResults] = useState<DropItem<DI>[] | null>();
@@ -133,7 +135,7 @@ export const DropdownSearch = function <T, DI>({
 
   return (
     <>
-      <InputField label="Project" noPadding={true}>
+      <InputField label={t("project")} noPadding={true}>
         {selectedItem.current && (
           <DropdownItem {...selectedItem.current} onPicked={onItemCleared} />
         )}
@@ -146,11 +148,11 @@ export const DropdownSearch = function <T, DI>({
           />
         )}
       </InputField>
-      {loading && <p> Searching... </p>}
+      {loading && <p> {t("searching")} </p>}
       {!loading &&
         !selectedItem.current &&
         searchTerm &&
-        results?.length === 0 && <p> No results found. </p>}
+        results?.length === 0 && <p> {t("no_results")} </p>}
       <ul>
         {results?.map((item) => (
           <DropdownItem

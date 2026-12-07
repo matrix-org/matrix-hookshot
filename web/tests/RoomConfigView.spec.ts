@@ -32,6 +32,23 @@ describe("room configuration translations", () => {
     expect(output).toContain("Subscribe to an RSS/Atom feed");
   });
 
+  it("ignores enabled services without a widget configuration screen", () => {
+    const output = render(
+      h(
+        TranslationProvider,
+        { catalog: {}, locale: "en" },
+        h(RoomConfigView, {
+          supportedServices: { figma: true, feeds: true },
+          serviceScope: "figma",
+          embedType: EmbedType.Default,
+          roomId: "!room",
+        }),
+      ),
+    );
+    expect(output).toContain("RSS/Atom Feeds");
+    expect(output).not.toContain("Figma");
+  });
+
   it("uses the English loading fallback when the catalog omits it", () => {
     const output = render(
       h(

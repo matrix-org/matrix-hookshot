@@ -101,6 +101,8 @@ describe("widget locale initialization", () => {
     const failure = setState.mock.calls[0][0];
     expect(failure).toEqual({
       error: "widgetId is not present in URL - cannot load widget",
+      errorKey: "missing_parameter",
+      errorParam: "widgetId",
       busy: false,
     });
     app.state = failure as typeof app.state;

@@ -2,12 +2,13 @@ import { useCallback, useContext, useEffect, useState } from "preact/hooks";
 import { GetAuthResponse } from "../../../src/widgets/BridgeWidgetInterface";
 import { Button } from "../elements";
 import { BridgeContext } from "../../context";
+import { useTranslation } from "../../i18n/TranslationProvider";
 
 const PollAuthEveryMs = 3000;
 
 export const ServiceAuth = ({
   service,
-  loginLabel = "Log in",
+  loginLabel,
   authState,
   onAuthSucceeded,
 }: {
@@ -16,6 +17,7 @@ export const ServiceAuth = ({
   onAuthSucceeded: () => void;
   loginLabel?: string;
 }) => {
+  const { t } = useTranslation("common.widget.auth");
   const api = useContext(BridgeContext).bridgeApi;
   const [pollStateId, setPollStateId] = useState<string | null>();
 
@@ -83,13 +85,13 @@ export const ServiceAuth = ({
   }, [api, onAuthSucceeded, service, authState]);
 
   if ("authUrl" in authState) {
-    return <Button onClick={loginToService}>{loginLabel}</Button>;
+    return <Button onClick={loginToService}>{loginLabel ?? t("login")}</Button>;
   }
   return (
     <p>
-      Logged in as <strong>{authState.user?.name ?? ""}</strong>.{" "}
+      {t("logged_in_as", { name: authState.user?.name ?? "" })}{" "}
       <a href="#" onClick={logoutOfService}>
-        Logout
+        {t("logout")}
       </a>
     </p>
   );

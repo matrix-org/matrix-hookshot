@@ -3,6 +3,7 @@ import { JSXInternal } from "preact/src/jsx";
 import { InputField } from "./InputField";
 import { useCallback } from "preact/hooks";
 import styles from "./EventHookCheckbox.module.scss";
+import { useTranslation } from "../../i18n/TranslationProvider";
 
 export const EventHookCheckbox: FunctionComponent<{
   enabledHooks: string[];
@@ -36,6 +37,7 @@ export const EventHookList: FunctionComponent<{
   allowedEvents: string[];
   eventList: Record<string, { eventName: string; label: string }[]>;
 }> = ({ visible, label, setAllowedEvents, allowedEvents, eventList }) => {
+  const { t } = useTranslation("common.widget.events");
   const toggleEvent = useCallback((evt: Event) => {
     const key = (evt.target as HTMLElement).getAttribute("data-event-name");
     if (key) {
@@ -54,7 +56,7 @@ export const EventHookList: FunctionComponent<{
       label={label}
       noPadding={true}
     >
-      <p>Choose which event should send a notification to the room</p>
+      <p>{t("choose")}</p>
       <ul>
         {Object.entries(eventList).map(([label, list]) => (
           <div key={label}>

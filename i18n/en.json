@@ -1,11 +1,114 @@
 {
   "common": {
     "widget": {
+      "admin": {
+        "add_filter": "Add Filter",
+        "avatar": "Avatar",
+        "configure": "Configure",
+        "filters": "Filters",
+        "general": "General",
+        "general_configuration": "General Configuration",
+        "no_filters": "You have no configured filters.",
+        "notifications_disabled": "Notifications Disabled",
+        "notifications_enabled": "Notifications Enabled",
+        "title": "Hookshot Bridge settings"
+      },
+      "app": {
+        "bad_openid": "Could not contact your homeserver. Your instance may be misconfigured.",
+        "error_title": "An error occured",
+        "invalid_state": "Widget got into an invalid state.",
+        "missing_parameter": "{name} is not present in URL - cannot load widget",
+        "timeout": "Communication timed out to your Matrix client. Your browser may be blocking access.",
+        "undefined_error": "undefined",
+        "unknown_kind": "Unknown widget kind."
+      },
+      "auth": {
+        "logged_in_as": "Logged in as {name}.",
+        "login": "Log in",
+        "logout": "Logout"
+      },
+      "config": {
+        "create_connection": "Failed to create connection",
+        "error": "Error",
+        "fetch_connections": "Failed to fetch existing connections",
+        "fetch_service": "Failed to fetch service config",
+        "permissions_message": "This room does not permit the bot to send messages. Please go to the room settings in your client and adjust permissions.",
+        "permissions_title": "Misconfigured permissions",
+        "remove_connection": "Failed to remove connection",
+        "unknown_error": "Unknown error",
+        "warning": "Warning"
+      },
+      "events": {
+        "choose": "Choose which event should send a notification to the room"
+      },
       "room_config": {
         "browse_integrations": "Browse integrations",
         "integrations": "Integrations",
         "loading": "loading"
+      },
+      "search": {
+        "add_instance": "Add a new instance",
+        "instance_label": "{service} Instance",
+        "load_instances_error": "Could not load {service} instances.",
+        "load_projects_error": "Could not load {service} projects for instance",
+        "loading": "Loading...",
+        "loading_instances": "Loading {service} instances.",
+        "no_instances": "You have not connected any {service} instances.",
+        "no_results": "No results found.",
+        "not_logged_in": "You are not logged into {service}.",
+        "project": "Project",
+        "project_placeholder": "Your project name, such as ''{name}''",
+        "results_error": "There was an error fetching search results.",
+        "search_error": "Search error",
+        "searching": "Searching..."
       }
+    }
+  },
+  "feeds": {
+    "widget": {
+      "description": "Subscribe to an RSS/Atom feed",
+      "name": "RSS/Atom Feeds"
+    }
+  },
+  "figma": {
+    "widget": {
+      "name": "Figma"
+    }
+  },
+  "github": {
+    "widget": {
+      "description": "Connect the room to a GitHub project",
+      "name": "GitHub"
+    }
+  },
+  "gitlab": {
+    "widget": {
+      "description": "Connect the room to a GitLab project",
+      "name": "GitLab"
+    }
+  },
+  "jira": {
+    "widget": {
+      "description": "Connect the room to a Jira project",
+      "name": "Jira"
+    }
+  },
+  "openproject": {
+    "widget": {
+      "description": "Connect the room to OpenProject",
+      "name": "OpenProject"
+    }
+  },
+  "webhook_inbound": {
+    "widget": {
+      "description": "Create a webhook which can be used to connect any service to Matrix",
+      "name": "Inbound (Generic) Webhook"
+    }
+  },
+  "webhook_outbound": {
+    "widget": {
+      "description": "Create a webhook which can be used to connect any service to Matrix",
+      "name": "Outbound Webhook"
     }
   }
 }

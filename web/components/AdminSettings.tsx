@@ -5,6 +5,7 @@ import GeneralConfig from "./configs/GeneralConfig";
 import style from "./AdminSettings.module.scss";
 import { BridgeAPI } from "../BridgeAPI";
 import GitHubState from "../components/GitHubState";
+import { useTranslation } from "../i18n/TranslationProvider";
 interface IProps {
   roomState: BridgeRoomState;
   bridgeApi: BridgeAPI;
@@ -19,6 +20,11 @@ enum AdminSettingsTab {
 }
 
 export default function AdminSettings(props: IProps) {
+  const { t } = useTranslation("common.widget.admin");
+  const { t: github } = useTranslation("github.widget");
+  const { t: gitlab } = useTranslation("gitlab.widget");
+  const { t: jira } = useTranslation("jira.widget");
+  const { t: figma } = useTranslation("figma.widget");
   const [currentTab, setCurrentTab] = useState<AdminSettingsTab>(
     AdminSettingsTab.General,
   );
@@ -41,7 +47,7 @@ export default function AdminSettings(props: IProps) {
   }
   return (
     <div className={style.root}>
-      <h1 className={style.header}> Hookshot Bridge settings</h1>
+      <h1 className={style.header}> {t("title")}</h1>
       <div className={style.contents}>
         <aside className={style.sidebar}>
           <ul>
@@ -54,7 +60,7 @@ export default function AdminSettings(props: IProps) {
                       : null
                   }
                 >
-                  General
+                  {t("general")}
                 </li>
               </a>
             )}
@@ -65,8 +71,7 @@ export default function AdminSettings(props: IProps) {
                     currentTab === AdminSettingsTab.GitHub ? style.active : null
                   }
                 >
-                  {" "}
-                  GitHub
+                  {github("name")}
                 </li>
               </a>
             )}
@@ -77,8 +82,7 @@ export default function AdminSettings(props: IProps) {
                     currentTab === AdminSettingsTab.GitLab ? style.active : null
                   }
                 >
-                  {" "}
-                  GitLab
+                  {gitlab("name")}
                 </li>
               </a>
             )}
@@ -89,8 +93,7 @@ export default function AdminSettings(props: IProps) {
                     currentTab === AdminSettingsTab.Jira ? style.active : null
                   }
                 >
-                  {" "}
-                  Jira
+                  {jira("name")}
                 </li>
               </a>
             )}
@@ -101,8 +104,7 @@ export default function AdminSettings(props: IProps) {
                     currentTab === AdminSettingsTab.Figma ? style.active : null
                   }
                 >
-                  {" "}
-                  Figma
+                  {figma("name")}
                 </li>
               </a>
             )}

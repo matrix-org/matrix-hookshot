@@ -3,6 +3,7 @@ import { BridgeAPIError } from "../../BridgeAPI";
 import { DropdownSearch, DropItem } from "./DropdownSearch";
 import { InputField } from "./InputField";
 import { Alert } from "@vector-im/compound-web";
+import { useTranslation } from "../../i18n/TranslationProvider";
 
 interface Instance {
   name: string;
@@ -38,6 +39,7 @@ export function ConnectionSearch({
   getInstances,
   getProjects,
 }: IProps) {
+  const { t } = useTranslation("common.widget.search");
   const [currentInstance, setCurrentInstance] = useState<string>("");
   const [instances, setInstances] = useState<Instance[] | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -53,10 +55,10 @@ export function ConnectionSearch({
           ex instanceof BridgeAPIError &&
           ex.errcode === "HS_FORBIDDEN_USER"
         ) {
-          setSearchError(`You are not logged into ${serviceName}.`);
+          setSearchError("not_logged_in");
           return;
         }
-        setSearchError(`Could not load ${serviceName} instances.`);
+        setSearchError("load_instances_error");
         console.warn(`Failed to get connection targets from query:`, ex);
       });
   }, [getInstances, serviceName]);
@@ -82,26 +84,22 @@ export function ConnectionSearch({
     if (addNewInstanceUrl) {
       addNewInstance = (
         <p>
-          {" "}
-          You have not connected any {serviceName} instances.
+          {t("no_instances", { service: serviceName })}
           <br />
           <a href={addNewInstanceUrl} rel="noreferrer" target="_blank">
-            Add a new instance
+            {t("add_instance")}
           </a>
         </p>
       );
     } else {
-      addNewInstance = (
-        <p> You have not connected any {serviceName} instances.</p>
-      );
+      addNewInstance = <p> {t("no_instances", { service: serviceName })}</p>;
     }
   } else if (addNewInstanceUrl) {
     addNewInstance = (
       <p>
         <a href={addNewInstanceUrl} rel="noreferrer" target="_blank">
-          Add a new instance
+          {t("add_instance")}
         </a>
-        .
       </p>
     );
   } // otherwise, empty
@@ -109,17 +107,17 @@ export function ConnectionSearch({
   return (
     <div>
       {!searchError && instances === null && (
-        <p> Loading {serviceName} instances. </p>
+        <p> {t("loading_instances", { service: serviceName })} </p>
       )}
       {searchError && (
-        <Alert type="critical" title="Search error">
+        <Alert type="critical" title={t("search_error")}>
           {" "}
-          {searchError}{" "}
+          {t(searchError, { service: serviceName })}{" "}
         </Alert>
       )}
       <InputField
         visible={!!instances?.length}
-        label={`${serviceName} Instance`}
+        label={t("instance_label", { service: serviceName })}
         noPadding={true}
       >
         <select onChange={onInstancePicked}>{instanceListResults}</select>
@@ -161,9 +159,11 @@ export function ProjectSearch<T>({
   onPicked,
   onClear,
 }: ProjectSearchProps<T>) {
+  const { t } = useTranslation("common.widget.search");
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [exampleProjectName, setExampleProjectName] =
-    useState<string>("Loading...");
+  const [exampleProjectName, setExampleProjectName] = useState<string | null>(
+    null,
+  );
   useEffect(() => {
     if (!currentInstance) {
       return;
@@ -173,7 +173,7 @@ export function ProjectSearch<T>({
         setExampleProjectName(res[0]?.title ?? "my-org/my-example-project");
       })
       .catch((ex) => {
-        setSearchError(`Could not load ${serviceName} projects for instance`);
+        setSearchError("load_projects_error");
         console.warn(`Failed to get connection targets from query:`, ex);
       });
   }, [currentInstance, getProjects, serviceName]);
@@ -187,7 +187,7 @@ export function ProjectSearch<T>({
       try {
         return await getProjects(instance, terms, abortController);
       } catch (ex) {
-        setSearchError("There was an error fetching search results.");
+        setSearchError("results_error");
         // Rather than raising an error, let's just log and let the user retry a query.
         console.warn(`Failed to get connection targets from query:`, ex);
         return [];
@@ -216,14 +216,16 @@ export function ProjectSearch<T>({
   return (
     <div>
       {searchError && (
-        <Alert type="critical" title="Search error">
+        <Alert type="critical" title={t("search_error")}>
           {" "}
-          {searchError}{" "}
+          {t(searchError, { service: serviceName })}{" "}
         </Alert>
       )}
       {currentInstance && (
         <DropdownSearch<{ instance: string }, T>
-          placeholder={`Your project name, such as '${exampleProjectName}'`}
+          placeholder={t("project_placeholder", {
+            name: exampleProjectName ?? t("loading"),
+          })}
           searchFn={searchFn}
           searchProps={{ instance: currentInstance }}
           onChange={onProjectPicked}

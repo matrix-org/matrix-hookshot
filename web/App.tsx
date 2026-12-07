@@ -13,10 +13,15 @@ import RoomConfigView from "./components/RoomConfigView";
 import { Alert } from "@vector-im/compound-web";
 import { BridgeContext } from "./context";
 import { selectWebCatalog } from "./i18n/catalogs";
-import { TranslationProvider } from "./i18n/TranslationProvider";
+import {
+  TranslationProvider,
+  useTranslation,
+} from "./i18n/TranslationProvider";
 
 interface IMinimalState {
   error: string | null;
+  errorKey?: string;
+  errorParam?: string;
   busy: boolean;
 }
 interface ICompleteState extends IMinimalState {
@@ -43,10 +48,41 @@ function parseFragment() {
   );
 }
 
+class LocalWidgetError extends Error {
+  constructor(
+    message: string,
+    readonly key: string,
+    readonly parameter?: string,
+  ) {
+    super(message);
+  }
+}
+
+function WidgetError({
+  id,
+  name,
+  message,
+}: {
+  id?: string;
+  name?: string;
+  message?: string;
+}) {
+  const { t } = useTranslation("common.widget.app");
+  return (
+    <Alert type="critical" title={t("error_title")}>
+      {id ? t(id, name === undefined ? undefined : { name }) : message}
+    </Alert>
+  );
+}
+
 function assertParam(fragment: URLSearchParams, name: string) {
   const val = fragment.get(name);
   if (!val)
-    throw new Error(`${name} is not present in URL - cannot load widget`);
+    throw new LocalWidgetError(
+      `${name} is not present in URL - cannot load widget`,
+      "missing_parameter",
+      name,
+    );
   return val;
 }
 
@@ -80,8 +116,9 @@ export default class App extends Component<Record<string, never>, IState> {
         const timeout = setTimeout(
           () =>
             reject(
-              new Error(
+              new LocalWidgetError(
                 "Communication timed out to your Matrix client. Your browser may be blocking access.",
+                "timeout",
               ),
             ),
           5000,
@@ -135,14 +172,22 @@ export default class App extends Component<Record<string, never>, IState> {
     } catch (ex) {
       console.error(`Failed to set up widget:`, ex);
       let error = ex instanceof Error ? ex.message : "undefined";
+      let errorKey = ex instanceof LocalWidgetError ? ex.key : undefined;
+      const errorParam =
+        ex instanceof LocalWidgetError ? ex.parameter : undefined;
+      if (!(ex instanceof Error)) errorKey = "undefined_error";
       if (ex instanceof BridgeAPIError) {
         if (ex.errcode === "M_AS_BAD_OPENID") {
           error =
             "Could not contact your homeserver. Your instance may be misconfigured.";
+          errorKey = "bad_openid";
         }
       }
       this.setState({
         error,
+        ...(errorKey
+          ? { errorKey, ...(errorParam ? { errorParam } : {}) }
+          : {}),
         busy: false,
       });
     }
@@ -170,9 +215,11 @@ export default class App extends Component<Record<string, never>, IState> {
     if (this.state.error) {
       return (
         <div style={style}>
-          <Alert type="critical" title="An error occured">
-            {this.state.error}
-          </Alert>
+          <WidgetError
+            id={this.state.errorKey}
+            name={this.state.errorParam}
+            message={this.state.error}
+          />
         </div>
       );
     } else if (this.state.busy) {
@@ -185,9 +232,7 @@ export default class App extends Component<Record<string, never>, IState> {
       console.warn("invalid state", this.state);
       return (
         <div style={style}>
-          <Alert type="critical" title="An error occured">
-            Widget got into an invalid state.
-          </Alert>
+          <WidgetError id="invalid_state" />
         </div>
       );
     }
@@ -214,9 +259,7 @@ export default class App extends Component<Record<string, never>, IState> {
     } else {
       return (
         <div style={style}>
-          <Alert type="critical" title="An error occured">
-            Unknown widget kind.
-          </Alert>
+          <WidgetError id="unknown_kind" />
         </div>
       );
     }
