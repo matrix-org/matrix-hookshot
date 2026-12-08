@@ -1,7 +1,7 @@
 import { createContext } from "preact";
 import type { ComponentChildren } from "preact";
 import { useContext, useMemo } from "preact/hooks";
-import { IntlMessageFormat } from "intl-messageformat";
+import { createIntl, createIntlCache } from "@formatjs/intl";
 import type { FormatXMLElementFn, PrimitiveType } from "intl-messageformat";
 import english from "../../i18n/en.json";
 
@@ -29,6 +29,20 @@ export interface Translation {
 
 const TranslationContext = createContext<Translation | undefined>(undefined);
 
+function flattenCatalog(
+  catalog: MessageCatalog,
+  prefix = "",
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(catalog).flatMap(([key, value]) => {
+      const id = prefix ? `${prefix}.${key}` : key;
+      return typeof value === "string"
+        ? [[id, value]]
+        : Object.entries(flattenCatalog(value, id));
+    }),
+  );
+}
+
 /** Supplies a catalog and formatting locale to translated components. */
 export function TranslationProvider({
   catalog,
@@ -40,43 +54,37 @@ export function TranslationProvider({
   children?: ComponentChildren;
 }) {
   const translation = useMemo<Translation>(() => {
-    // Reuse parsed ICU messages until the catalog or formatting locale changes.
-    const formatters = new Map<string, IntlMessageFormat>();
-    const formatterFor = (id: string) => {
-      let formatter = formatters.get(id);
-      if (!formatter) {
-        // Message IDs are dotted paths through the nested catalog.
-        const lookup = (source: MessageCatalog) => {
-          let message: string | MessageCatalog = source;
-          for (const key of id.split(".")) {
-            if (typeof message === "string" || !Object.hasOwn(message, key)) {
-              return undefined;
-            }
-            message = message[key];
-          }
-          return typeof message === "string" ? message : undefined;
-        };
-        // Translations may be incomplete; unknown English IDs remain errors.
-        const message = lookup(catalog) ?? lookup(english);
-        if (message === undefined) {
-          throw new Error(`Unknown translation message: ${id}`);
-        }
-        formatter = new IntlMessageFormat(message, locale);
-        formatters.set(id, formatter);
+    // Merge English first so incomplete translations fall back per message.
+    const messages = { ...flattenCatalog(english), ...flattenCatalog(catalog) };
+    const intl = createIntl<ComponentChildren>(
+      {
+        locale,
+        messages,
+        fallbackOnEmptyString: false,
+        onError: (error) => {
+          throw error;
+        },
+      },
+      createIntlCache(),
+    );
+    const requireMessage = (id: string) => {
+      if (!Object.hasOwn(messages, id)) {
+        throw new Error(`Unknown translation message: ${id}`);
       }
-      return formatter;
     };
     return {
       locale,
       t(id, values) {
-        const result = formatterFor(id).format(values);
+        requireMessage(id);
+        const result = intl.formatMessage({ id }, values);
         if (typeof result !== "string") {
           throw new Error(`Translation message is not plain text: ${id}`);
         }
         return result;
       },
       rich(id, values) {
-        return formatterFor(id).format<ComponentChildren>(values);
+        requireMessage(id);
+        return intl.formatMessage({ id }, values);
       },
     };
   }, [catalog, locale]);

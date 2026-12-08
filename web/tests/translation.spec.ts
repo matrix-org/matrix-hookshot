@@ -92,6 +92,24 @@ describe("widget translation API", () => {
     ).toBe("<span>Intégrations / Browse integrations</span>");
   });
 
+  it("preserves empty translations and reports formatting errors", () => {
+    function Empty() {
+      return h("span", {}, useTranslation("example").t("empty"));
+    }
+    function MissingValue() {
+      return h("span", {}, useTranslation("example").t("greeting"));
+    }
+    const catalog = { example: { empty: "", greeting: "Hello {name}" } };
+    expect(
+      render(h(TranslationProvider, { catalog, locale: "en" }, h(Empty, {}))),
+    ).toBe("<span></span>");
+    expect(() =>
+      render(
+        h(TranslationProvider, { catalog, locale: "en" }, h(MissingValue, {})),
+      ),
+    ).toThrow();
+  });
+
   it("keeps message lookup within the requested scope", () => {
     const catalog = {
       common: { widget: { action: { save: "Save" } } },

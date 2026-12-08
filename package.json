@@ -54,6 +54,7 @@
   },
   "dependencies": {
     "@alloc/quick-lru": "^5.2.0",
+    "@formatjs/intl": "^6.2.1",
     "@octokit/auth-app": "^6.0.2",
     "@octokit/auth-token": "^4.0.0",
     "@octokit/rest": "^20.0.2",
