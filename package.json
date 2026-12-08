@@ -50,11 +50,10 @@
     "storybook": "storybook dev -p 9006",
     "generate-default-config": "ts-node src/config/Defaults.ts --config > config.sample.yml",
     "validate-config": "ts-node src/config/Config.ts",
-    "validate-i18n": "node scripts/i18n/validate.mjs"
+    "validate-i18n": "node scripts/i18n/validate.mjs && formatjs verify 'i18n/*.json' --source-locale en --structural-equality --extra-keys"
   },
   "dependencies": {
     "@alloc/quick-lru": "^5.2.0",
-    "@formatjs/icu-messageformat-parser": "^3.5.23",
     "@octokit/auth-app": "^6.0.2",
     "@octokit/auth-token": "^4.0.0",
     "@octokit/rest": "^20.0.2",
@@ -102,6 +101,7 @@
     "@eslint/eslintrc": "^3.2.0",
     "@eslint/js": "^9.15.0",
     "@fontsource/inter": "^5.1.0",
+    "@formatjs/cli": "^6.23.2",
     "@napi-rs/cli": "^3",
     "@octokit/openapi-types": "^27.0.0",
     "@octokit/request-error": "^7.1.0",
