@@ -34,7 +34,7 @@ openProject:
   oauth:
     clientId: foo
     clientSecret: bar
-    redirectUri: https://example.com/oauth/
+    redirectUri: https://example.com/openproject/oauth/
 ```
 
 ## Next steps
