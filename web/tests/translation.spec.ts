@@ -7,16 +7,19 @@ import {
   TranslationProvider,
   useTranslation,
 } from "../i18n/TranslationProvider";
-import { Translated } from "./fixtures/Translated";
 
 describe("widget translation API", () => {
   it("renders a catalog message through the provider", () => {
+    function Example() {
+      const { t } = useTranslation("common.widget");
+      return h("span", {}, t("room_config.integrations"));
+    }
     expect(
       render(
         h(
           TranslationProvider,
           { catalog: english, locale: "en" },
-          h(Translated, {}),
+          h(Example, {}),
         ),
       ),
     ).toBe("<span>Integrations</span>");
@@ -89,6 +92,24 @@ describe("widget translation API", () => {
     ).toBe("<span>Intégrations / Browse integrations</span>");
   });
 
+  it("preserves empty translations and reports formatting errors", () => {
+    function Empty() {
+      return h("span", {}, useTranslation("example").t("empty"));
+    }
+    function MissingValue() {
+      return h("span", {}, useTranslation("example").t("greeting"));
+    }
+    const catalog = { example: { empty: "", greeting: "Hello {name}" } };
+    expect(
+      render(h(TranslationProvider, { catalog, locale: "en" }, h(Empty, {}))),
+    ).toBe("<span></span>");
+    expect(() =>
+      render(
+        h(TranslationProvider, { catalog, locale: "en" }, h(MissingValue, {})),
+      ),
+    ).toThrow();
+  });
+
   it("keeps message lookup within the requested scope", () => {
     const catalog = {
       common: { widget: { action: { save: "Save" } } },
@@ -113,7 +134,11 @@ describe("widget translation API", () => {
   });
 
   it("reports missing providers and message IDs", () => {
-    expect(() => render(h(Translated, {}))).toThrow(
+    function Example() {
+      useTranslation("common.widget");
+      return null;
+    }
+    expect(() => render(h(Example, {}))).toThrow(
       "TranslationProvider is missing",
     );
   });
