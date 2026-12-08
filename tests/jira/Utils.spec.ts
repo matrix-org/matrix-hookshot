@@ -45,7 +45,6 @@ describe("Jira", () => {
       ).toBe("https://example.atlassian.net/browse/TEST-1");
     });
 
-    // Hostless URLs previously panicked in Rust, crashing the process.
     it("throws on a jira issue with a hostless self URL", () => {
       expect(() =>
         generateJiraWebLinkFromIssue({
