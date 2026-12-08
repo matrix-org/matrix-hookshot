@@ -5,13 +5,19 @@ import { IntlMessageFormat } from "intl-messageformat";
 import type { FormatXMLElementFn, PrimitiveType } from "intl-messageformat";
 import english from "../../i18n/en.json";
 
+/** A nested catalog of ICU messages, addressed by dotted paths. */
 export interface MessageCatalog {
+  /** A message or a nested group of messages. */
   readonly [key: string]: string | MessageCatalog;
 }
 
+/** Access to localized messages and the locale used to format them. */
 export interface Translation {
+  /** The locale used for formatting message values. */
   readonly locale: string;
+  /** Format a plain-text message with optional ICU values. */
   t(id: string, values?: Record<string, PrimitiveType>): string;
+  /** Format a message with values and rich-text tag handlers. */
   rich(
     id: string,
     values: Record<

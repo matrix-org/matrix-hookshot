@@ -1,6 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
+/** Check that a catalog has nested objects, string leaves and snake_case keys. */
 export function validateKeys(catalog, prefix = "") {
   if (!catalog || typeof catalog !== "object" || Array.isArray(catalog))
     throw new Error(`${prefix || "catalog"} must be an object`);
