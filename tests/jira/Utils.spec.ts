@@ -35,5 +35,51 @@ describe("Jira", () => {
         }),
       ).toBe("https://my-test-jira:9995/projects/TEST-111/versions/v1.0.0");
     });
+
+    it("strips the API path from a jira issue self URL", () => {
+      expect(
+        generateJiraWebLinkFromIssue({
+          self: "https://example.atlassian.net/rest/api/2/issue/10001",
+          key: "TEST-1",
+        }),
+      ).toBe("https://example.atlassian.net/browse/TEST-1");
+    });
+
+    // Hostless URLs previously panicked in Rust, crashing the process.
+    it("throws on a jira issue with a hostless self URL", () => {
+      expect(() =>
+        generateJiraWebLinkFromIssue({
+          self: "mailto:someone@example.com",
+          key: "TEST-1",
+        }),
+      ).toThrow();
+      expect(() =>
+        generateJiraWebLinkFromIssue({
+          self: "data:text/plain,hi",
+          key: "TEST-1",
+        }),
+      ).toThrow();
+    });
+
+    it("throws on a jira issue with an unparseable self URL", () => {
+      expect(() =>
+        generateJiraWebLinkFromIssue({
+          self: "not a url",
+          key: "TEST-1",
+        }),
+      ).toThrow();
+    });
+
+    it("throws on a jira version with a hostless self URL", () => {
+      expect(() =>
+        generateJiraWebLinkFromVersion({
+          self: "mailto:someone@example.com",
+          description: "foo",
+          name: "bar",
+          projectId: "TEST-111",
+          id: "v1.0.0",
+        }),
+      ).toThrow();
+    });
   });
 });
