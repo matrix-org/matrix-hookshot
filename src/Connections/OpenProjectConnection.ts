@@ -784,6 +784,17 @@ export class OpenProjectConnection
           lastContent: content,
         },
       );
+      const activityState = await this.storage.getOpenProjectActivityState(
+        this.connectionId,
+        workPackage.id,
+      );
+      if (!activityState) {
+        await this.storage.setOpenProjectActivityState(
+          this.connectionId,
+          workPackage.id,
+          workPackageToCacheState(workPackage),
+        );
+      }
     });
   }
 

@@ -565,6 +565,74 @@ describe("OpenProjectConnection work-package updates", () => {
       anchorEventId: "event_0",
       lockVersion: WORK_PACKAGE.lockVersion,
     });
+    expect(storage.activityState).toEqual(
+      workPackageToCacheState(WORK_PACKAGE),
+    );
+  });
+
+  it("reports the first priority change after adding an anchor", async () => {
+    const storage = new RecordingStorage();
+    const tokenStore = {
+      getOpenProjectForUser: vi.fn().mockResolvedValue({
+        getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
+      }),
+    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
+    const { connection, intent } = createConnection(
+      storage,
+      ["work_package:updated"],
+      tokenStore,
+    );
+    const updated = {
+      ...WORK_PACKAGE,
+      lockVersion: WORK_PACKAGE.lockVersion + 1,
+      _embedded: {
+        ...WORK_PACKAGE._embedded,
+        priority: {
+          ...WORK_PACKAGE._embedded.priority,
+          id: WORK_PACKAGE._embedded.priority.id + 1,
+          name: "High",
+        },
+      },
+    };
+
+    await connection.commandTimelineAdd(
+      "@alice:example.test",
+      String(WORK_PACKAGE.id),
+    );
+    await connection.onWorkPackageUpdated(updatePayload(updated));
+
+    const activity = intent.sentEvents.find(
+      (event: { content: Record<string, unknown> }) =>
+        event.content["org.matrix.matrix-hookshot.openproject.event_kind"] ===
+        "activity",
+    );
+    expect(
+      activity?.content["org.matrix.matrix-hookshot.openproject.changes"],
+    ).toEqual(["changed the priority from **Normal** to **High**"]);
+  });
+
+  it("does not replace an existing activity baseline when adding an anchor", async () => {
+    const storage = new RecordingStorage();
+    const previous = workPackageToCacheState({
+      ...WORK_PACKAGE,
+      lockVersion: WORK_PACKAGE.lockVersion + 1,
+      subject: "Newer revision",
+    });
+    storage.activityState = previous;
+    const tokenStore = {
+      getOpenProjectForUser: vi.fn().mockResolvedValue({
+        getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
+      }),
+    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
+    const { connection } = createConnection(storage, [], tokenStore);
+
+    await connection.commandTimelineAdd(
+      "@alice:example.test",
+      String(WORK_PACKAGE.id),
+    );
+
+    expect(storage.activityState).toEqual(previous);
+    expect(storage.operations).not.toContain("set-activity");
   });
 
   it("returns successfully without sending when the package is already active", async () => {
