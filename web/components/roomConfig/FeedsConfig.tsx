@@ -12,6 +12,7 @@ import {
 } from "./RoomConfig";
 import { Button, ButtonSet, InputField } from "../elements";
 import styles from "./FeedConnection.module.scss";
+import { useTranslation } from "../../i18n/TranslationProvider";
 
 import FeedsIcon from "../../icons/feeds.png";
 
@@ -20,6 +21,7 @@ const DEFAULT_TEMPLATE = "New post in $FEEDNAME: $LINK";
 const FeedRecentResults: FunctionComponent<{ item: FeedResponseItem }> = ({
   item,
 }) => {
+  const { locale } = useTranslation("feeds.widget");
   if (!item.secrets) {
     return null;
   }
@@ -32,7 +34,7 @@ const FeedRecentResults: FunctionComponent<{ item: FeedResponseItem }> = ({
       <ul>
         {item.secrets.lastResults.map((item) => (
           <li className={styles.resultListItem} key={item.timestamp}>
-            {new Date(item.timestamp).toLocaleString()}:
+            {new Date(item.timestamp).toLocaleString(locale)}:
             {item.ok && `✅ Successful fetch`}
             {!item.ok && `⚠️ ${item.error}`}
           </li>

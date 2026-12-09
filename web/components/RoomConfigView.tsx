@@ -10,6 +10,7 @@ import JiraIcon from "../icons/jira.png";
 import WebhookIcon from "../icons/webhook.png";
 import OpenProjectIcon from "../icons/openproject.png";
 import { ChevronLeftIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { useTranslation } from "../i18n/TranslationProvider";
 
 interface IProps {
   supportedServices: { [service: string]: boolean };
@@ -29,8 +30,14 @@ enum ConnectionType {
 }
 
 interface IConnectionProps {
-  displayName: string;
-  description: string;
+  scope:
+    | "feeds"
+    | "github"
+    | "gitlab"
+    | "jira"
+    | "openproject"
+    | "webhook_inbound"
+    | "webhook_outbound";
   icon: string;
   darkIcon?: true;
   component: BridgeConfig;
@@ -38,49 +45,40 @@ interface IConnectionProps {
 
 const connections: Record<ConnectionType, IConnectionProps> = {
   [ConnectionType.Feeds]: {
-    displayName: "RSS/Atom Feeds",
-    description: "Subscribe to an RSS/Atom feed",
+    scope: "feeds",
     icon: FeedsIcon,
     component: lazy(() => import("./roomConfig/FeedsConfig")),
   },
   [ConnectionType.Github]: {
-    displayName: "Github",
-    description: "Connect the room to a GitHub project",
+    scope: "github",
     icon: GitHubIcon,
     darkIcon: true,
     component: lazy(() => import("./roomConfig/GithubRepoConfig")),
   },
   [ConnectionType.Gitlab]: {
-    displayName: "Gitlab",
-    description: "Connect the room to a GitLab project",
+    scope: "gitlab",
     icon: GitLabIcon,
     component: lazy(() => import("./roomConfig/GitlabRepoConfig")),
   },
   [ConnectionType.Jira]: {
-    displayName: "JIRA",
-    description: "Connect the room to a JIRA project",
+    scope: "jira",
     icon: JiraIcon,
     component: lazy(() => import("./roomConfig/JiraProjectConfig")),
   },
   [ConnectionType.Generic]: {
-    displayName: "Inbound (Generic) Webhook",
-    description:
-      "Create a webhook which can be used to connect any service to Matrix",
+    scope: "webhook_inbound",
     icon: WebhookIcon,
     darkIcon: true,
     component: lazy(() => import("./roomConfig/GenericWebhookConfig")),
   },
   [ConnectionType.GenericOutbound]: {
-    displayName: "Outbound Webhook",
-    description:
-      "Create a webhook which can be used to connect any service to Matrix",
+    scope: "webhook_outbound",
     icon: WebhookIcon,
     darkIcon: true,
     component: lazy(() => import("./roomConfig/OutboundWebhookConfig")),
   },
   [ConnectionType.OpenProject]: {
-    displayName: "OpenProject",
-    description: "Connect the room to OpenProject",
+    scope: "openproject",
     icon: OpenProjectIcon,
     darkIcon: true,
     component: lazy(() => import("./roomConfig/OpenProjectConfig")),
@@ -88,8 +86,27 @@ const connections: Record<ConnectionType, IConnectionProps> = {
 };
 
 export default function RoomConfigView(props: IProps) {
+  const { t } = useTranslation("common.widget.room_config");
+  const { t: feeds } = useTranslation("feeds.widget");
+  const { t: github } = useTranslation("github.widget");
+  const { t: gitlab } = useTranslation("gitlab.widget");
+  const { t: jira } = useTranslation("jira.widget");
+  const { t: inbound } = useTranslation("webhook_inbound.widget");
+  const { t: outbound } = useTranslation("webhook_outbound.widget");
+  const { t: openproject } = useTranslation("openproject.widget");
+  const translations = {
+    feeds,
+    github,
+    gitlab,
+    jira,
+    webhook_inbound: inbound,
+    webhook_outbound: outbound,
+    openproject,
+  };
   const serviceScope =
-    props.serviceScope && props.supportedServices[props.serviceScope]
+    props.serviceScope &&
+    props.supportedServices[props.serviceScope] &&
+    Object.hasOwn(connections, props.serviceScope)
       ? (props.serviceScope as ConnectionType)
       : null;
   const [activeConnectionType, setActiveConnectionType] =
@@ -100,7 +117,7 @@ export default function RoomConfigView(props: IProps) {
   if (activeConnectionType) {
     const ConfigComponent = connections[activeConnectionType].component;
     content = (
-      <Suspense fallback="loading">
+      <Suspense fallback={t("loading")}>
         <ConfigComponent
           roomId={props.roomId}
           showHeader={props.embedType !== EmbedType.IntegrationManager}
@@ -111,15 +128,15 @@ export default function RoomConfigView(props: IProps) {
     content = (
       <>
         <section>
-          <h2> Integrations </h2>
+          <h2> {t("integrations")} </h2>
           {(Object.keys(connections) as Array<ConnectionType>)
             .filter((service) => props.supportedServices[service])
             .map((connectionType: ConnectionType) => {
               const connection = connections[connectionType];
               return (
                 <ConnectionCard
-                  serviceName={connection.displayName}
-                  description={connection.description}
+                  serviceName={translations[connection.scope]("name")}
+                  description={translations[connection.scope]("description")}
                   key={connectionType}
                   imageSrc={connection.icon}
                   darkImage={connection.darkIcon}
@@ -140,7 +157,7 @@ export default function RoomConfigView(props: IProps) {
             className={style.backButton}
             onClick={() => setActiveConnectionType(null)}
           >
-            <ChevronLeftIcon /> Browse integrations
+            <ChevronLeftIcon /> {t("browse_integrations")}
           </span>
         </header>
       )}

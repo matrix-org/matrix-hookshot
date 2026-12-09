@@ -16,6 +16,7 @@ import { ErrCode } from "../../../src/api";
 import { retry } from "../../../src/PromiseUtil";
 import { Alert } from "@vector-im/compound-web";
 import { BridgeContext } from "../../context";
+import { useTranslation } from "../../i18n/TranslationProvider";
 
 export interface ConnectionConfigurationProps<
   SConfig,
@@ -77,11 +78,14 @@ export const RoomConfig = function <
     listItemName,
     connectionEventType,
   } = props;
+  const { t } = useTranslation("common.widget.config");
   const api = useContext(BridgeContext).bridgeApi;
   const ConnectionConfigComponent = props.connectionConfigComponent;
   const [error, setError] = useState<null | {
     header?: string;
-    message: string;
+    headerKey?: string;
+    message?: string;
+    messageKey?: string;
     isWarning?: boolean;
     forPrevious?: boolean;
   }>(null);
@@ -117,8 +121,10 @@ export const RoomConfig = function <
       })
       .catch((ex) => {
         setError({
-          header: "Failed to fetch existing connections",
-          message: ex instanceof BridgeAPIError ? ex.message : "Unknown error",
+          headerKey: "fetch_connections",
+          message: ex instanceof BridgeAPIError ? ex.message : undefined,
+          messageKey:
+            ex instanceof BridgeAPIError ? undefined : "unknown_error",
         });
       });
   }, [api, roomId, type, newConnectionKey]);
@@ -133,8 +139,10 @@ export const RoomConfig = function <
       .catch((ex) => {
         console.warn("Failed to fetch service config", ex);
         setError({
-          header: "Failed to fetch service config",
-          message: ex instanceof BridgeAPIError ? ex.message : "Unknown error",
+          headerKey: "fetch_service",
+          message: ex instanceof BridgeAPIError ? ex.message : undefined,
+          messageKey:
+            ex instanceof BridgeAPIError ? undefined : "unknown_error",
         });
       });
   }, [api, type]);
@@ -161,9 +169,10 @@ export const RoomConfig = function <
         .catch((ex) => {
           console.warn("Failed to create connection", ex);
           setError({
-            header: "Failed to create connection",
-            message:
-              ex instanceof BridgeAPIError ? ex.message : "Unknown error",
+            headerKey: "create_connection",
+            message: ex instanceof BridgeAPIError ? ex.message : undefined,
+            messageKey:
+              ex instanceof BridgeAPIError ? undefined : "unknown_error",
           });
         })
         .finally(() => {
@@ -189,15 +198,19 @@ export const RoomConfig = function <
         {error && (
           <Alert
             type="critical"
-            title={error.header || (error.isWarning ? "Warning" : "Error")}
+            title={
+              error.header ||
+              (error.headerKey
+                ? t(error.headerKey)
+                : t(error.isWarning ? "warning" : "error"))
+            }
           >
-            {error.message}
+            {error.message ?? (error.messageKey ? t(error.messageKey) : "")}
           </Alert>
         )}
         {!canSendMessages && canEditRoom && (
-          <Alert type="info" title={"Misconfigured permissions"}>
-            This room does not permit the bot to send messages. Please go to the
-            room settings in your client and adjust permissions.
+          <Alert type="info" title={t("permissions_title")}>
+            {t("permissions_message")}
           </Alert>
         )}
         {canEditRoom && (
@@ -238,11 +251,15 @@ export const RoomConfig = function <
                         .catch((ex) => {
                           console.warn("Failed to create connection", ex);
                           setError({
-                            header: "Failed to create connection",
+                            headerKey: "create_connection",
                             message:
                               ex instanceof BridgeAPIError
                                 ? ex.message
-                                : "Unknown error",
+                                : undefined,
+                            messageKey:
+                              ex instanceof BridgeAPIError
+                                ? undefined
+                                : "unknown_error",
                           });
                         })
                         .finally(() => {
@@ -262,11 +279,15 @@ export const RoomConfig = function <
                         .catch((ex) => {
                           console.warn("Failed to remove connection", ex);
                           setError({
-                            header: "Failed to remove connection",
+                            headerKey: "remove_connection",
                             message:
                               ex instanceof BridgeAPIError
                                 ? ex.message
-                                : "Unknown error",
+                                : undefined,
+                            messageKey:
+                              ex instanceof BridgeAPIError
+                                ? undefined
+                                : "unknown_error",
                           });
                         });
                     }}
