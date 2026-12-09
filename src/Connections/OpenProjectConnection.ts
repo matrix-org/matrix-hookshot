@@ -23,6 +23,7 @@ import { OpenProjectWebhookPayloadWorkPackage } from "../openproject/Types";
 import { BridgeOpenProjectConfig } from "../config/sections/OpenProject";
 import { BridgeConfigMessaging } from "../config/sections";
 import {
+  formatWorkPackageAnchorForMatrix,
   formatWorkPackageDiff,
   formatWorkPackageForMatrix,
   OpenProjectWorkPackageMatrixEvent,
@@ -98,15 +99,14 @@ function validateOpenProjectConnectionState(
   if (!URL.canParse(url)) {
     throw new ApiError("Expected 'url' to be a URL", ErrCode.BadValue);
   }
-  const parsedUrl = new URL(url);
-  if (parsedUrl.origin !== baseUrl.origin) {
+  try {
+    OpenProjectConnection.parseOpenProjectUrl(url, baseUrl);
+  } catch {
     throw new ApiError(
-      `Expected 'url' to match the origin '${baseUrl.origin}'`,
+      `Expected 'url' to be a valid project URL under '${baseUrl.href}'`,
       ErrCode.BadValue,
     );
   }
-  // Validate the URL
-  OpenProjectConnection.projectIdFromUrl(parsedUrl);
   if (commandPrefix) {
     if (typeof commandPrefix !== "string") {
       throw new ApiError(
@@ -157,18 +157,42 @@ export class OpenProjectConnection
   static botCommands: BotCommands;
   static helpMessage: (cmdPrefix?: string) => MatrixMessageContent;
 
-  static projectIdFromUrl(url: URL): number {
-    const id = parseInt(/\/projects\/(\d+)\/?/.exec(url.pathname)?.[1] ?? "");
-    if (isNaN(id)) {
-      throw Error("URL for project doesnt contain a project ID");
+  /** Parse a project URL under the configured OpenProject installation. */
+  static parseOpenProjectUrl(
+    value: string,
+    baseUrl: URL,
+  ): { projectId: number; canonicalUrl: string } {
+    const url = new URL(value);
+    if (
+      url.origin !== baseUrl.origin ||
+      !url.pathname.startsWith(baseUrl.pathname)
+    ) {
+      throw new Error(
+        "Project URL is outside the configured OpenProject instance",
+      );
     }
-    return id;
+    const relativePath = url.pathname.slice(baseUrl.pathname.length);
+    const match = /^projects\/(\d+)(?:\/|$)/.exec(relativePath);
+    const projectId = Number(match?.[1]);
+    if (!match || !Number.isSafeInteger(projectId) || projectId < 1) {
+      throw new Error("URL does not contain a valid OpenProject project ID");
+    }
+    return {
+      projectId,
+      canonicalUrl: new URL(`projects/${projectId}`, baseUrl).href,
+    };
+  }
+
+  static projectIdFromUrl(url: URL, baseUrl: URL): number {
+    return OpenProjectConnection.parseOpenProjectUrl(url.href, baseUrl)
+      .projectId;
   }
 
   static async assertUserHasAccessToProject(
     tokenStore: UserTokenStore,
     userId: string,
     urlStr: string,
+    baseUrl: URL,
   ) {
     const url = new URL(urlStr);
     const client = await tokenStore.getOpenProjectForUser(userId);
@@ -178,7 +202,7 @@ export class OpenProjectConnection
         ErrCode.ForbiddenUser,
       );
     }
-    const projectId = OpenProjectConnection.projectIdFromUrl(url);
+    const projectId = OpenProjectConnection.projectIdFromUrl(url, baseUrl);
     if (!projectId) {
       throw new ApiError(
         "URL did not contain a valid project id",
@@ -201,7 +225,14 @@ export class OpenProjectConnection
     roomId: string,
     userId: string,
     data: Record<string, unknown>,
-    { as, intent, tokenStore, config, storage }: ProvisionConnectionOpts,
+    {
+      as,
+      tokenStore,
+      config,
+      storage,
+      getBotUserForService,
+      isBotUserInRoom,
+    }: ProvisionConnectionOpts,
   ) {
     if (!config.openProject) {
       throw new ApiError(
@@ -213,10 +244,35 @@ export class OpenProjectConnection
       data,
       config.openProject.baseURL,
     );
+    validData.url = OpenProjectConnection.parseOpenProjectUrl(
+      validData.url,
+      config.openProject.baseURL,
+    ).canonicalUrl;
+    const integrationBot = getBotUserForService?.(
+      OpenProjectConnection.ServiceCategory,
+    );
+    if (!integrationBot || !isBotUserInRoom) {
+      throw new ApiError(
+        "No selected OpenProject bot is available for this room",
+        ErrCode.NotInRoom,
+      );
+    }
+    if (!isBotUserInRoom(roomId, integrationBot.userId)) {
+      throw new ApiError(
+        `The selected OpenProject bot ${integrationBot.userId} is not joined to this room`,
+        ErrCode.NotInRoom,
+      );
+    }
+    const intent = integrationBot.intent;
     log.info(
       `Attempting to provisionConnection for ${roomId} ${validData.url} on behalf of ${userId}`,
     );
-    await this.assertUserHasAccessToProject(tokenStore, userId, validData.url);
+    await this.assertUserHasAccessToProject(
+      tokenStore,
+      userId,
+      validData.url,
+      config.openProject.baseURL,
+    );
     const connection = new OpenProjectConnection(
       roomId,
       as,
@@ -237,9 +293,12 @@ export class OpenProjectConnection
     log.info(
       `Created connection via provisionConnection ${connection.toString()}`,
     );
-    await new OpenProjectGrantChecker(as, tokenStore).grantConnection(roomId, {
-      url: validData.url,
-    });
+    await new OpenProjectGrantChecker(as, intent, tokenStore).grantConnection(
+      roomId,
+      {
+        url: validData.url,
+      },
+    );
     return { connection };
   }
 
@@ -317,6 +376,8 @@ export class OpenProjectConnection
 
   public readonly url: URL;
   public readonly projectId: number;
+  /** The bot whose intent handles this connection's Matrix traffic. */
+  public readonly botUserId: string;
   private readonly grantChecker: OpenProjectGrantChecker;
 
   constructor(
@@ -343,9 +404,13 @@ export class OpenProjectConnection
       "!openproject",
       "openproject",
     );
-    this.grantChecker = new OpenProjectGrantChecker(as, tokenStore);
+    this.botUserId = intent.userId;
+    this.grantChecker = new OpenProjectGrantChecker(as, intent, tokenStore);
     this.url = new URL(state.url);
-    this.projectId = OpenProjectConnection.projectIdFromUrl(this.url);
+    this.projectId = OpenProjectConnection.projectIdFromUrl(
+      this.url,
+      config.baseURL,
+    );
   }
 
   public isInterestedInStateEvent(eventType: string, stateKey: string) {
@@ -383,7 +448,7 @@ export class OpenProjectConnection
     if (!creator) {
       throw Error("No creator field");
     }
-    const extraData = formatWorkPackageForMatrix(
+    const extraData = formatWorkPackageAnchorForMatrix(
       data.work_package,
       this.config.baseURL,
     );
@@ -546,7 +611,7 @@ export class OpenProjectConnection
       return;
     }
 
-    const extraData = formatWorkPackageForMatrix(
+    const extraData = formatWorkPackageAnchorForMatrix(
       workPackage,
       this.config.baseURL,
     );

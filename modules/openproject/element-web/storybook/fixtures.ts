@@ -5,7 +5,7 @@ import type {
   OpenProjectStatus,
   OpenProjectWorkPackageChanges,
   OpenProjectWorkPackageContent,
-} from "../src/models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
 import { UpdatedMessageViewModel } from "../src/viewmodels/workPackage/UpdatedMessageViewModel";
 
 export const author: OpenProjectPerson = {

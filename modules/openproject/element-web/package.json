@@ -5,12 +5,12 @@
   "type": "module",
   "license": "SEE LICENSE IN README.md",
   "scripts": {
-    "prepare": "vite build",
+    "prepare": "pnpm --filter @matrix-hookshot/common build && vite build",
     "lint:types": "tsc --noEmit",
     "test": "vitest --config vitest.config.ts run"
   },
   "devDependencies": {
-    "@element-hq/element-web-module-api": "2.2.0",
+    "@element-hq/element-web-module-api": "2.6.0",
     "@element-hq/element-web-shared-utils": "0.1.0",
     "@element-hq/web-shared-components": "^0.2.0",
     "@vector-im/compound-design-tokens": "catalog:",
@@ -25,5 +25,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@matrix-hookshot/common": "workspace:*"
   }
 }

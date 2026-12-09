@@ -2,7 +2,7 @@ import {
   BaseViewModel,
   type ViewModel,
 } from "@element-hq/web-shared-components";
-import type { OpenProjectContent } from "../../models/OpenProjectMatrixEventContent";
+import type { OpenProjectContent } from "@matrix-hookshot/common/openproject";
 import { createDetailsSnapshot, type DetailsSnapshot } from "./DetailsSnapshot";
 
 export interface CreatedViewSnapshot {

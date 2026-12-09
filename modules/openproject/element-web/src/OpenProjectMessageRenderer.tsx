@@ -2,7 +2,7 @@ import * as React from "react";
 import { useCreateAutoDisposedViewModel } from "@element-hq/web-shared-components";
 import { CreatedView } from "./components/workPackage/CreatedView";
 import { UpdatedView } from "./components/workPackage/UpdatedView";
-import type { OpenProjectContent } from "./models/OpenProjectMatrixEventContent";
+import type { OpenProjectContent } from "@matrix-hookshot/common/openproject";
 import { CreatedMessageViewModel } from "./viewmodels/workPackage/CreatedMessageViewModel";
 import { UpdatedMessageViewModel } from "./viewmodels/workPackage/UpdatedMessageViewModel";
 

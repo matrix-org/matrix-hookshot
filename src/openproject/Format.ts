@@ -4,40 +4,16 @@ import {
   workPackageToCacheState,
 } from "./State";
 import { OpenProjectWorkPackage } from "./Types";
+import {
+  OPENPROJECT_ANCHOR_EVENT_KIND,
+  OPENPROJECT_EVENT_SCHEMA_VERSION,
+} from "@matrix-hookshot/common/openproject";
 
-export interface OpenProjectWorkPackageMatrixEvent {
-  "org.matrix.matrix-hookshot.openproject.work_package": {
-    id: number;
-    subject: string;
-    description: {
-      plain: string;
-      html?: string;
-    };
-    url: string;
-    author: {
-      name: string;
-      url: string;
-    };
-    assignee?: {
-      name: string;
-      url: string;
-    };
-    status: {
-      name: string;
-      color: string;
-    };
-    type: {
-      name: string;
-      color: string;
-    };
-  };
-  "org.matrix.matrix-hookshot.openproject.project": {
-    id: number;
-    name: string;
-    url: string;
-  };
-  external_url: string;
-}
+import type {
+  OpenProjectWorkPackageMatrixEvent,
+  OpenProjectWorkPackageAnchorMatrixEvent,
+} from "@matrix-hookshot/common/openproject";
+export type { OpenProjectWorkPackageMatrixEvent } from "@matrix-hookshot/common/openproject";
 
 export function formatWorkPackageForMatrix(
   pkg: OpenProjectWorkPackage,
@@ -89,6 +65,25 @@ export function formatWorkPackageForMatrix(
       ).toString(),
     },
     external_url: url,
+  };
+}
+
+/**
+ * Format the initial full work-package event as an actionable anchor.
+ *
+ * Existing update messages intentionally continue to use the unmarked base
+ * formatter until the replacement/compact-update lifecycle is implemented.
+ */
+export function formatWorkPackageAnchorForMatrix(
+  pkg: OpenProjectWorkPackage,
+  baseURL: URL,
+): OpenProjectWorkPackageAnchorMatrixEvent {
+  return {
+    ...formatWorkPackageForMatrix(pkg, baseURL),
+    "org.matrix.matrix-hookshot.openproject.schema_version":
+      OPENPROJECT_EVENT_SCHEMA_VERSION,
+    "org.matrix.matrix-hookshot.openproject.event_kind":
+      OPENPROJECT_ANCHOR_EVENT_KIND,
   };
 }
 

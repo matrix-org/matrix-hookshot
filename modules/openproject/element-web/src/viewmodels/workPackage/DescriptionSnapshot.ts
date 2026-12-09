@@ -1,4 +1,4 @@
-import type { OpenProjectDescription } from "../../models/OpenProjectMatrixEventContent";
+import type { OpenProjectDescription } from "@matrix-hookshot/common/openproject";
 
 export interface DescriptionSnapshot {
   readonly plain: string;
