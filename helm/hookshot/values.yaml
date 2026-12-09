@@ -155,7 +155,7 @@ hookshot:
     #    # (Optional) Settings for allowing users to sign in via OAuth.
     #    client_id: foo
     #    client_secret: bar
-    #    redirect_uri: https://example.com/oauth/
+    #    redirect_uri: https://example.com/github/oauth/
     #  defaultOptions:
     #    # (Optional) Default options for GitHub connections.
     #    showIssueRoomLink: false
@@ -198,7 +198,7 @@ hookshot:
     #    # (Optional) OAuth settings for connecting users to JIRA. See documentation for more information
     #    client_id: foo
     #    client_secret: bar
-    #    redirect_uri: https://example.com/oauth/
+    #    redirect_uri: https://example.com/jira/oauth/
 
     #generic:
     #  # (Optional) Support for generic webhook events.

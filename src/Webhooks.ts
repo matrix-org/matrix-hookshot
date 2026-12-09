@@ -1,8 +1,7 @@
 import { BridgeConfig } from "./config/Config";
-import { Router, default as express, Request, Response } from "express";
+import { Router } from "express";
 import { EventEmitter } from "events";
 import { MessageQueue, createMessageQueue } from "./messageQueue";
-import { Logger } from "matrix-appservice-bridge";
 import { JiraWebhooksRouter } from "./jira/Router";
 import Metrics from "./Metrics";
 import { FigmaWebhooksRouter } from "./figma/Router";
@@ -11,8 +10,7 @@ import { ApiError, ErrCode } from "./api";
 import { OpenProjectWebhooksRouter } from "./openproject/Router";
 import { GitHubWebhooksRouter } from "./github/Router";
 import { GitLabWebhooksRouter } from "./gitlab/Router";
-
-const log = new Logger("Webhooks");
+import { StatusCodes } from "http-status-codes";
 
 // Matches a v4 UUID, used as the hookId for generic webhooks and thus
 // sensitive (it acts as a bearer secret in the URL).
@@ -48,10 +46,10 @@ export class Webhooks extends EventEmitter {
         this.config.widgets?.parsedPublicUrl,
       );
       this.expressRouter.use("/github", this.github.getRouter());
-      // LEGACY PATH - Will be removed in a future release.
-      this.expressRouter.get(
-        "/oauth",
-        this.github.onGetOAuth.bind(this.github),
+
+      // Path now removed.
+      this.expressRouter.get("/oauth", () =>
+        this.onLegacyPath("/github/oauth"),
       );
     }
 
@@ -102,77 +100,22 @@ export class Webhooks extends EventEmitter {
         ).getRouter(),
       );
     }
-    this.expressRouter.use(
-      express.json({
-        verify: this.verifyRequest.bind(this),
-        limit: "10mb",
-      }),
-    );
 
-    // LEGACY PATHS. These will be removed in a future version.
-    this.expressRouter.post("/", this.onPayload.bind(this));
+    // Used to be the endpoint for webhooks, now removed.
+    this.expressRouter.post("/", () =>
+      this.onLegacyPath("/<service-name>/webhook"),
+    );
   }
 
   public stop() {
     this.queue.stop?.();
   }
 
-  private onPayload(req: Request, res: Response) {
-    try {
-      if (GitHubWebhooksRouter.IsRequest(req)) {
-        if (!this.github) {
-          log.warn(
-            `Not configured for GitHub webhooks, but got a GitHub event`,
-          );
-          throw new ApiError("GitHub not configured", ErrCode.DisabledFeature);
-        }
-        this.github.onWebhook(req, res);
-        return;
-      } else if (GitLabWebhooksRouter.IsRequest(req)) {
-        if (!this.gitlab) {
-          log.warn(
-            `Not configured for GitLab webhooks, but got a GitLab event`,
-          );
-          throw new ApiError("GitLab not configured", ErrCode.DisabledFeature);
-        }
-        this.gitlab.onWebhook(req, res);
-        return;
-      } else if (JiraWebhooksRouter.IsJIRARequest(req)) {
-        if (!this.jira) {
-          log.warn(`Not configured for JIRA webhooks, but got a JIRA event`);
-          throw new ApiError("JIRA not configured", ErrCode.DisabledFeature);
-        }
-        this.jira.onWebhook(req, res);
-        return;
-      } else {
-        log.debug("Unknown request:", req.body);
-        throw new ApiError(
-          "Unable to handle webhook payload. Service may not be configured.",
-          ErrCode.Unroutable,
-        );
-      }
-    } catch (ex) {
-      if (ex instanceof ApiError) {
-        throw ex;
-      }
-      log.error("Failed to emit message", ex);
-      throw new ApiError("Unknown error handling webhook.", ErrCode.Unknown);
-    }
-  }
-
-  private verifyRequest(
-    req: Request,
-    _res: Response,
-    buffer: Buffer,
-    encoding: BufferEncoding,
-  ): void {
-    // LEGACY. Remove when removing the `/` endpoint.
-    if (this.gitlab && req.headers["x-gitlab-token"]) {
-      this.gitlab.verifyRequest(req);
-    } else if (this.github && req.headers["x-hub-signature-256"]) {
-      this.github.verifyRequest(req, _res, buffer, encoding);
-    } else if (this.jira && JiraWebhooksRouter.IsJIRARequest(req)) {
-      this.jira.verifyWebhookRequest(req, _res, buffer);
-    }
+  private onLegacyPath(newPath: string) {
+    throw new ApiError(
+      `This path has been removed, please use ${newPath}`,
+      ErrCode.Unroutable,
+      StatusCodes.GONE,
+    );
   }
 }
