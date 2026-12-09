@@ -4,6 +4,8 @@ import "./oauth.scss";
 import { render } from "preact";
 import "preact/devtools";
 import type { OAuthPageParams } from "../src/github/Router";
+import { selectWebCatalog } from "./i18n/catalogs";
+import { TranslationProvider } from "./i18n/TranslationProvider";
 
 const root = document.getElementsByTagName("main")[0];
 
@@ -74,5 +76,14 @@ function RenderOAuth() {
 }
 
 if (root) {
-  render(<RenderOAuth />, root);
+  const { catalog, locale } = selectWebCatalog(
+    undefined,
+    navigator.languages?.length ? navigator.languages : [navigator.language],
+  );
+  render(
+    <TranslationProvider catalog={catalog} locale={locale}>
+      <RenderOAuth />
+    </TranslationProvider>,
+    root,
+  );
 }

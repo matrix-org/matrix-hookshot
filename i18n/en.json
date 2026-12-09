@@ -1,0 +1,11 @@
+{
+  "common": {
+    "widget": {
+      "room_config": {
+        "browse_integrations": "Browse integrations",
+        "integrations": "Integrations",
+        "loading": "loading"
+      }
+    }
+  }
+}

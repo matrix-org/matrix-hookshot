@@ -10,6 +10,7 @@ import JiraIcon from "../icons/jira.png";
 import WebhookIcon from "../icons/webhook.png";
 import OpenProjectIcon from "../icons/openproject.png";
 import { ChevronLeftIcon } from "@vector-im/compound-design-tokens/assets/web/icons";
+import { useTranslation } from "../i18n/TranslationProvider";
 
 interface IProps {
   supportedServices: { [service: string]: boolean };
@@ -88,6 +89,7 @@ const connections: Record<ConnectionType, IConnectionProps> = {
 };
 
 export default function RoomConfigView(props: IProps) {
+  const { t } = useTranslation("common.widget.room_config");
   const serviceScope =
     props.serviceScope && props.supportedServices[props.serviceScope]
       ? (props.serviceScope as ConnectionType)
@@ -100,7 +102,7 @@ export default function RoomConfigView(props: IProps) {
   if (activeConnectionType) {
     const ConfigComponent = connections[activeConnectionType].component;
     content = (
-      <Suspense fallback="loading">
+      <Suspense fallback={t("loading")}>
         <ConfigComponent
           roomId={props.roomId}
           showHeader={props.embedType !== EmbedType.IntegrationManager}
@@ -111,7 +113,7 @@ export default function RoomConfigView(props: IProps) {
     content = (
       <>
         <section>
-          <h2> Integrations </h2>
+          <h2> {t("integrations")} </h2>
           {(Object.keys(connections) as Array<ConnectionType>)
             .filter((service) => props.supportedServices[service])
             .map((connectionType: ConnectionType) => {
@@ -140,7 +142,7 @@ export default function RoomConfigView(props: IProps) {
             className={style.backButton}
             onClick={() => setActiveConnectionType(null)}
           >
-            <ChevronLeftIcon /> Browse integrations
+            <ChevronLeftIcon /> {t("browse_integrations")}
           </span>
         </header>
       )}

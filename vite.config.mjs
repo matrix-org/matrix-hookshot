@@ -12,6 +12,7 @@ const isStorybook = process.argv.some((argument) => argument.includes('storybook
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: isStorybook ? [] : [preact()],
+  resolve: { alias: { "@catalogs": resolve("i18n") } },
   root: 'web',
   base: '',
   optimizeDeps: {

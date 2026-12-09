@@ -2,11 +2,11 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
-    "module": "commonjs",
+    "module": "esnext",
     "moduleResolution": "node",
     "target": "es2019",
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
-    "types": ["preact"],
+    "types": ["preact", "vite/client"],
     /* noEmit - Vite builds (emits) files, not tsc. */
     "noEmit": true,
     /* Additional Options */
