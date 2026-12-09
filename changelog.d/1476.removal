@@ -1,0 +1,2 @@
+Webhook payloads sent to `/` are now rejected outright. System administrators should be
+using the new paths documented for each service in [the documentation](https://matrix-org.github.io/matrix-hookshot/latest/setup).
