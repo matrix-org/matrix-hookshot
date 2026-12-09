@@ -40,7 +40,7 @@ describe("widget locale resolution", () => {
 });
 
 describe("message language selection", () => {
-  it("matches an explicit client language exactly and does not use a regional sibling", () => {
+  it("falls back to the client base language and does not use a regional sibling", () => {
     expect(resolveMessageLanguage("en-US", ["en-GB"], ["en", "en-GB"])).toEqual(
       {
         languagePreference: "en-US",
@@ -49,12 +49,22 @@ describe("message language selection", () => {
     );
     expect(resolveMessageLanguage("fr-CA", ["fr"], ["en", "fr"])).toEqual({
       languagePreference: "fr-CA",
+      messageLanguage: "fr",
+    });
+    expect(
+      resolveMessageLanguage("fr-CA", ["de"], ["en", "de", "fr-FR"]),
+    ).toEqual({
+      languagePreference: "fr-CA",
       messageLanguage: "en",
+    });
+    expect(resolveMessageLanguage("zh-Hant-TW", [], ["en", "zh"])).toEqual({
+      languagePreference: "zh-Hant-TW",
+      messageLanguage: "zh",
     });
   });
 
   it("selects an exact client catalog case-insensitively", () => {
-    expect(resolveMessageLanguage("fr-ca", [], ["en", "fr-CA"])).toEqual({
+    expect(resolveMessageLanguage("fr-ca", [], ["en", "fr", "fr-CA"])).toEqual({
       languagePreference: "fr-CA",
       messageLanguage: "fr-CA",
     });
@@ -97,7 +107,7 @@ describe("message language selection", () => {
     ).toEqual({ languagePreference: "zh-Hant-TW", messageLanguage: "en" });
     expect(resolveMessageLanguage("zh-Hant-TW", ["zh"], ["en", "zh"])).toEqual({
       languagePreference: "zh-Hant-TW",
-      messageLanguage: "en",
+      messageLanguage: "zh",
     });
   });
 

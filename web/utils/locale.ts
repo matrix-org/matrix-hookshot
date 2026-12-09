@@ -25,14 +25,15 @@ export function resolveLanguagePreference(
 /**
  * Select a message language from the available catalogs.
  *
- * A valid client language takes precedence over browser preferences and must
- * match a catalog exactly, ignoring case. If it has no catalog, messages fall
- * back to English; browser preferences are not considered. If the client value
- * is missing or invalid, browser preferences are checked in order. For each
- * preference, the exact catalog is tried before its base language.
- * When both parts of a two-part tag are identical, only the base language is
- * tried. A different regional catalog is never selected as a sibling. If no
- * preference matches, messages fall back to English.
+ * A valid client language takes precedence over browser preferences. Its exact
+ * catalog is tried before its base language, ignoring case. If neither exists,
+ * messages fall back to English; browser preferences are not considered.
+ *
+ * If the client value is missing or invalid, browser preferences are checked
+ * in order. For each preference, the exact catalog is tried before its base
+ * language. When both parts of a two-part tag are identical, only the base
+ * language is tried. A different regional catalog is never selected as a
+ * sibling. If no preference matches, messages fall back to English.
  *
  * The returned languagePreference is the canonical client language or the
  * browser preference that matched a catalog. If no browser preference matches,
@@ -54,7 +55,12 @@ export function resolveMessageLanguage(
   if (clientPreference) {
     return {
       languagePreference: clientPreference,
-      messageLanguage: available.get(clientPreference.toLowerCase()) ?? "en",
+      messageLanguage:
+        available.get(clientPreference.toLowerCase()) ??
+        available.get(
+          new Intl.Locale(clientPreference).language.toLowerCase(),
+        ) ??
+        "en",
     };
   }
 

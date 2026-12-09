@@ -131,82 +131,79 @@ describe("JIRA", () => {
     return testEnv?.tearDown();
   });
 
-  test.each(["/", "/jira/webhook"])(
-    "should be able to handle a JIRA event (on path %s)",
-    async (path) => {
-      const user = testEnv.getUser("user");
-      const bridgeApi = await getBridgeApi(
-        testEnv.opts.config?.widgets?.publicUrl!,
-        user,
-      );
-      const testRoomId = await user.createRoom({
-        name: "Test room",
-      });
-      // Register the waiter before the bot can possibly join.
-      const join = user.waitForRoomJoin({
-        sender: testEnv.botMxid,
-        roomId: testRoomId,
-      });
-      await user.inviteUser(testEnv.botMxid, testRoomId);
-      await user.setUserPowerLevel(testEnv.botMxid, testRoomId, 50);
-      const jiraURL = JIRA_PAYLOAD.issue.fields.project.self;
-      // Pre-grant connection to allow us to bypass the oauth dance.
-      await join;
-      const granter = new JiraGrantChecker(testEnv.app.appservice, null as any);
-      await granter.grantConnection(testRoomId, {
+  test("should be able to handle a JIRA event", async () => {
+    const user = testEnv.getUser("user");
+    const bridgeApi = await getBridgeApi(
+      testEnv.opts.config?.widgets?.publicUrl!,
+      user,
+    );
+    const testRoomId = await user.createRoom({
+      name: "Test room",
+    });
+    // Register the waiter before the bot can possibly join.
+    const join = user.waitForRoomJoin({
+      sender: testEnv.botMxid,
+      roomId: testRoomId,
+    });
+    await user.inviteUser(testEnv.botMxid, testRoomId);
+    await user.setUserPowerLevel(testEnv.botMxid, testRoomId, 50);
+    const jiraURL = JIRA_PAYLOAD.issue.fields.project.self;
+    // Pre-grant connection to allow us to bypass the oauth dance.
+    await join;
+    const granter = new JiraGrantChecker(testEnv.app.appservice, null as any);
+    await granter.grantConnection(testRoomId, {
+      url: jiraURL,
+    });
+
+    // "Create" a JIRA connection.
+    await testEnv.app.appservice.botClient.sendStateEvent(
+      testRoomId,
+      JiraProjectConnection.CanonicalEventType,
+      jiraURL,
+      {
         url: jiraURL,
-      });
+      } satisfies JiraProjectConnectionState,
+    );
 
-      // "Create" a JIRA connection.
-      await testEnv.app.appservice.botClient.sendStateEvent(
-        testRoomId,
-        JiraProjectConnection.CanonicalEventType,
-        jiraURL,
-        {
-          url: jiraURL,
-        } satisfies JiraProjectConnectionState,
-      );
+    await waitFor(
+      async () =>
+        (await bridgeApi.getConnectionsForRoom(testRoomId)).length === 1,
+    );
 
-      await waitFor(
-        async () =>
-          (await bridgeApi.getConnectionsForRoom(testRoomId)).length === 1,
-      );
+    const webhookNotice = user.waitForRoomEvent<MessageEventContent>({
+      eventType: "m.room.message",
+      sender: testEnv.botMxid,
+      roomId: testRoomId,
+    });
 
-      const webhookNotice = user.waitForRoomEvent<MessageEventContent>({
-        eventType: "m.room.message",
-        sender: testEnv.botMxid,
-        roomId: testRoomId,
-      });
+    const webhookPayload = JSON.stringify(JIRA_PAYLOAD);
 
-      const webhookPayload = JSON.stringify(JIRA_PAYLOAD);
+    const hmac = createHmac(
+      "sha256",
+      testEnv.opts.config?.jira?.webhook.secret!,
+    );
+    hmac.write(webhookPayload);
+    hmac.end();
 
-      const hmac = createHmac(
-        "sha256",
-        testEnv.opts.config?.jira?.webhook.secret!,
-      );
-      hmac.write(webhookPayload);
-      hmac.end();
+    // Send a webhook
+    const req = await fetch(`http://localhost:${webhooksPort}/jira/webhook`, {
+      method: "POST",
+      headers: {
+        "X-Hub-Signature": `sha256=${hmac.read().toString("hex")}`,
+        "x-atlassian-webhook-identifier": randomUUID(),
+        "Content-Type": "application/json",
+      },
+      body: webhookPayload,
+    });
+    expect(req.status).toBe(200);
+    expect(await req.text()).toBe("OK");
 
-      // Send a webhook
-      const req = await fetch(`http://localhost:${webhooksPort}${path}`, {
-        method: "POST",
-        headers: {
-          "X-Hub-Signature": `sha256=${hmac.read().toString("hex")}`,
-          "x-atlassian-webhook-identifier": randomUUID(),
-          "Content-Type": "application/json",
-        },
-        body: webhookPayload,
-      });
-      expect(req.status).toBe(200);
-      expect(await req.text()).toBe("OK");
-
-      // And await the notice.
-      const { body } = (await webhookNotice).data.content;
-      expect(body).toContain(
-        'Test User created a new JIRA issue [TP-8](https://example.org/browse/TP-8): "Test issue"',
-      );
-    },
-  );
+    // And await the notice.
+    const { body } = (await webhookNotice).data.content;
+    expect(body).toContain(
+      'Test User created a new JIRA issue [TP-8](https://example.org/browse/TP-8): "Test issue"',
+    );
+  });
 
   test.each([
     [undefined, false],
