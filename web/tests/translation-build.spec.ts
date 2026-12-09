@@ -30,10 +30,10 @@ describe("widget translation build", () => {
       messageLanguage: "fr",
       locale: "fr-CA",
     });
-    expect(bundle.selectWebCatalog("fr-CA", ["fr"])).toMatchObject({
+    expect(bundle.selectWebCatalog("fr-CA", ["en"])).toMatchObject({
       languagePreference: "fr-CA",
-      messageLanguage: "en",
-      locale: "en",
+      messageLanguage: "fr",
+      locale: "fr-CA",
     });
     expect(bundle.selectWebCatalog(null, ["de-DE"])).toMatchObject({
       messageLanguage: "en",
