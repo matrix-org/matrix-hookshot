@@ -70,7 +70,7 @@ listeners:
 #    # (Optional) Settings for allowing users to sign in via OAuth.
 #    client_id: foo
 #    client_secret: bar
-#    redirect_uri: https://example.com/oauth/
+#    redirect_uri: https://hookshot.example.com/github/oauth/
 #  defaultOptions:
 #    # (Optional) Default options for GitHub connections.
 #    showIssueRoomLink: false
@@ -87,7 +87,7 @@ listeners:
 #      url: https://gitlab.com
 #  webhook:
 #    secret: secrettoken
-#    publicUrl: https://example.com/hookshot/
+#    publicUrl: https://hookshot.example.com/gitlab/webhook
 #  userIdPrefix:
 #    # (Optional) Prefix used when creating ghost users for GitLab accounts.
 #    _gitlab_
@@ -104,7 +104,7 @@ listeners:
 #    # (Optional) OAuth settings for connecting users to JIRA. See documentation for more information
 #    client_id: foo
 #    client_secret: bar
-#    redirect_uri: https://example.com/oauth/
+#    redirect_uri: https://hookshot.example.com/jira/oauth/
 
 #generic:
 #  # (Optional) Support for generic webhook events.
@@ -112,7 +112,7 @@ listeners:
 
 #  enabled: true
 #  outbound: false
-#  urlPrefix: https://example.com/webhook/
+#  urlPrefix: https://hookshot.example.com/webhook/
 #  userIdPrefix: _webhooks_
 #  allowJsTransformationFunctions: false
 #  waitForComplete: false
@@ -127,7 +127,7 @@ listeners:
 
 #figma:
 #  # (Optional) Configure this to enable Figma support
-#  publicUrl: https://example.com/hookshot/
+#  publicUrl: https://hookshot.example.com/figma/webhook
 #  instances:
 #    your-instance:
 #      teamId: your-team-id
@@ -149,7 +149,7 @@ listeners:
 #  oauth:
 #    clientId: foo
 #    clientSecret: bar
-#    redirectUri: https://example.com/oauth/
+#    redirectUri: https://hookshot.example.com/openproject/oauth/
 
 #bot:
 #  # (Optional) Define profile information for the bot user
@@ -171,7 +171,7 @@ listeners:
 #widgets:
 #  # (Optional) EXPERIMENTAL support for complimentary widgets
 #  addToAdminRooms: false
-#  publicUrl: https://example.com/widgetapi/v1/static/
+#  publicUrl: https://hookshot.example.com/widgetapi/v1/static/
 #  roomSetupWidget:
 #    addOnInvite: false
 #  disallowedIpRanges:
