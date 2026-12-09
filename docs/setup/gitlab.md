@@ -24,7 +24,7 @@ You should generate a webhook `secret` (e.g. `pwgen -n 64 -s 1`) and then use th
 "Secret token" when adding webhooks.
 
 <section class="notice">
-Previously Hookshot supported <code>/</code> as the public path for webhook delivery. This path is now deprecated and <code>/gitlab/webhook</code> should be used wherever possible.
+Previously Hookshot supported <code>/</code> as the public path for webhook delivery. This path has been removed and <code>/gitlab/webhook</code> should be used wherever possible.
 </section>
 
 The `publicUrl` must be the URL where GitLab webhook events are received (i.e. the path to `/gitlab/webhook`
