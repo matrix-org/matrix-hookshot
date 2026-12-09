@@ -109,7 +109,7 @@ export class SetupWidget {
         name: config.branding.widgetTitle,
         type: "m.custom",
         url: new URL(
-          `#/?kind=${kind}&roomId=$matrix_room_id&widgetId=$matrix_widget_id${serviceScope ? `&serviceScope=${serviceScope}` : ""}`,
+          `#/?kind=${kind}&roomId=$matrix_room_id&widgetId=$matrix_widget_id&clientLanguage=$org.matrix.msc2873.client_language${serviceScope ? `&serviceScope=${serviceScope}` : ""}`,
           config.parsedPublicUrl,
         ).href,
         waitForIframeLoad: true,
