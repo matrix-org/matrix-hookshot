@@ -1,4 +1,5 @@
-function canonicalizeLanguage(
+/** Example: Convert `fr-ca` to `fr-CA`. Return `undefined` for invalid values. */
+function normalizeLanguage(
   candidate: string | null | undefined,
 ): string | undefined {
   if (!candidate) return undefined;
@@ -16,31 +17,47 @@ export function resolveLanguagePreference(
   browserLanguages: readonly string[] = [],
 ): string {
   for (const candidate of [clientLanguage, ...browserLanguages]) {
-    const locale = canonicalizeLanguage(candidate);
+    const locale = normalizeLanguage(candidate);
     if (locale) return locale;
   }
   return "en";
 }
 
+function findCatalog(
+  preference: string,
+  available: ReadonlyMap<string, string>,
+  allowBaseLanguage: boolean,
+): string | undefined {
+  const exact = available.get(preference.toLowerCase());
+  if (exact || !allowBaseLanguage) return exact;
+
+  const baseLanguage = new Intl.Locale(preference).language.toLowerCase();
+  return available.get(baseLanguage);
+}
+
 /**
- * Select a message language from the available catalogs.
+ * Choose the message catalog and formatting preference for a widget viewer.
  *
- * A valid client language takes precedence over browser preferences. Its exact
- * catalog is tried before its base language, ignoring case. If neither exists,
- * messages fall back to English; browser preferences are not considered. If the
- * client value is missing or invalid, browser preferences are checked in order. For each
- * two-part preference, the exact catalog is tried before its base language.
- * When both parts are identical, only the base language is tried. Other tags
- * are matched exactly. A different regional catalog is never selected as a
- * sibling. If no preference matches, messages fall back to English.
+ * The widget runs in an iframe. Hookshot passes the host Matrix client's
+ * `org.matrix.msc2873.client_language` value in the `clientLanguage` URL
+ * parameter. `availableLanguages` lists the message catalogs shipped by the
+ * widget.
  *
- * The returned languagePreference is the canonical client language or the
- * browser preference that matched a catalog. If no browser preference matches,
- * it is the first valid browser preference, or English if none is valid.
- * Callers can use it with messageLanguage to select a formatting locale.
- * The returned messageLanguage retains the catalog's spelling, except for
- * the English fallback, which is always `en`. The available catalogs should
- * therefore include `en`.
+ * Resolution rules:
+ * - A valid client language wins. Try its exact catalog, then its base
+ *   language. If neither exists, use English without checking the browser.
+ * - If the client value is missing or invalid, check browser preferences in
+ *   order. For a two-part preference, try the exact catalog, then the base
+ *   language. Match other tags exactly.
+ * - If no preference matches, use English. Never choose a different regional
+ *   catalog as a sibling.
+ *
+ * `languagePreference` uses standard spelling for the client language, or is
+ * the browser preference that matched a catalog. If no browser preference
+ * matches, it is the first valid browser preference, or English if none is
+ * valid. Callers use it with `messageLanguage` to choose a formatting locale.
+ * `messageLanguage` keeps the catalog's spelling. The English fallback is
+ * always `en`, so `availableLanguages` should include `en`.
  */
 export function resolveMessageLanguage(
   clientLanguage: string | null | undefined,
@@ -50,34 +67,24 @@ export function resolveMessageLanguage(
   const available = new Map(
     availableLanguages.map((language) => [language.toLowerCase(), language]),
   );
-  const clientPreference = canonicalizeLanguage(clientLanguage);
+  const clientPreference = normalizeLanguage(clientLanguage);
   if (clientPreference) {
+    // An explicit client language wins, even when its catalog is unavailable.
     return {
       languagePreference: clientPreference,
-      messageLanguage:
-        available.get(clientPreference.toLowerCase()) ??
-        available.get(
-          new Intl.Locale(clientPreference).language.toLowerCase(),
-        ) ??
-        "en",
+      messageLanguage: findCatalog(clientPreference, available, true) ?? "en",
     };
   }
 
+  // Without a usable client language, try the browser preferences in order.
   const preferences = browserLanguages
-    .map(canonicalizeLanguage)
+    .map(normalizeLanguage)
     .filter((value) => value !== undefined);
   for (const preference of preferences) {
-    const parts = preference.toLowerCase().split("-");
-    const candidates =
-      parts.length === 2 && parts[0] === parts[1]
-        ? [parts[0]]
-        : parts.length === 2
-          ? [preference.toLowerCase(), parts[0]]
-          : [preference.toLowerCase()];
-    for (const candidate of candidates) {
-      const messageLanguage = available.get(candidate);
-      if (messageLanguage)
-        return { languagePreference: preference, messageLanguage };
+    const hasTwoParts = preference.split("-").length === 2;
+    const messageLanguage = findCatalog(preference, available, hasTwoParts);
+    if (messageLanguage) {
+      return { languagePreference: preference, messageLanguage };
     }
   }
   return {
