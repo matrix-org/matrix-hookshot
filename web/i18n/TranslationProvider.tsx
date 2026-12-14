@@ -1,93 +1,80 @@
 import { createContext } from "preact";
 import type { ComponentChildren } from "preact";
 import { useContext, useMemo } from "preact/hooks";
-import { createIntl, createIntlCache } from "@formatjs/intl";
-import type { FormatXMLElementFn, PrimitiveType } from "intl-messageformat";
-import english from "../../i18n/en.json";
+import {
+  indexCatalogFiles,
+  selectCatalog,
+} from "@matrix-hookshot/common/i18n/catalogs";
+import { createTranslator } from "@matrix-hookshot/common/i18n/runtime";
+import type {
+  MessageCatalog,
+  Translation as CommonTranslation,
+} from "@matrix-hookshot/common/i18n/runtime";
+import english from "@matrix-hookshot/common/i18n/en_EN.json";
 
-/** A nested catalog of ICU messages, addressed by dotted paths. */
-export interface MessageCatalog {
-  /** A message or a nested group of messages. */
-  readonly [key: string]: string | MessageCatalog;
+export type { MessageCatalog };
+export type Translation = CommonTranslation<ComponentChildren>;
+
+const files = import.meta.glob<MessageCatalog>("@catalogs/*.json", {
+  eager: true,
+  import: "default",
+});
+const catalogs = indexCatalogFiles(Object.entries(files));
+
+function getBrowserLanguages(): readonly string[] {
+  if (typeof navigator === "undefined") return [];
+  return navigator.languages?.length
+    ? navigator.languages
+    : [navigator.language];
 }
 
-/** Access to localized messages and the locale used to format them. */
-export interface Translation {
-  /** The locale used for formatting message values. */
-  readonly locale: string;
-  /** Format a plain-text message with optional ICU values. */
-  t(id: string, values?: Record<string, PrimitiveType>): string;
-  /** Format a message with values and rich-text tag handlers. */
-  rich(
-    id: string,
-    values: Record<
-      string,
-      PrimitiveType | FormatXMLElementFn<ComponentChildren>
-    >,
-  ): ComponentChildren;
+/** Select a bundled catalog for the viewer's language preferences. */
+export function selectWebCatalog(
+  clientLanguage: string | null | undefined,
+  browserLanguages?: readonly string[],
+) {
+  return selectCatalog(
+    clientLanguage,
+    browserLanguages ?? getBrowserLanguages(),
+    catalogs,
+  );
 }
 
 const TranslationContext = createContext<Translation | undefined>(undefined);
 
-function flattenCatalog(
-  catalog: MessageCatalog,
-  prefix = "",
-): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(catalog).flatMap(([key, value]) => {
-      const id = prefix ? `${prefix}.${key}` : key;
-      return typeof value === "string"
-        ? [[id, value]]
-        : Object.entries(flattenCatalog(value, id));
-    }),
-  );
-}
-
-/** Supplies a catalog and formatting locale to translated components. */
+/** Selects a catalog and supplies translations to child components. */
 export function TranslationProvider({
   catalog,
   locale,
+  clientLanguage,
+  browserLanguages,
   children,
 }: {
-  catalog: MessageCatalog;
-  locale: string;
+  catalog?: MessageCatalog;
+  locale?: string;
+  clientLanguage?: string | null;
+  browserLanguages?: readonly string[];
   children?: ComponentChildren;
 }) {
-  const translation = useMemo<Translation>(() => {
-    // Merge English first so incomplete translations fall back per message.
-    const messages = { ...flattenCatalog(english), ...flattenCatalog(catalog) };
-    const intl = createIntl<ComponentChildren>(
-      {
-        locale,
-        messages,
-        fallbackOnEmptyString: false,
-        onError: (error) => {
-          throw error;
-        },
-      },
-      createIntlCache(),
-    );
-    const requireMessage = (id: string) => {
-      if (!Object.hasOwn(messages, id)) {
-        throw new Error(`Unknown translation message: ${id}`);
+  const selected = useMemo(() => {
+    if (catalog !== undefined || locale !== undefined) {
+      if (catalog === undefined || locale === undefined) {
+        throw new Error("catalog and locale must be provided together");
       }
-    };
-    return {
-      locale,
-      t(id, values) {
-        requireMessage(id);
-        const result = intl.formatMessage({ id }, values);
-        if (typeof result !== "string") {
-          throw new Error(`Translation message is not plain text: ${id}`);
-        }
-        return result;
-      },
-      rich(id, values) {
-        requireMessage(id);
-        return intl.formatMessage({ id }, values);
-      },
-    };
-  }, [catalog, locale]);
+      return { catalog, locale };
+    }
+    return selectWebCatalog(clientLanguage, browserLanguages);
+  }, [catalog, locale, clientLanguage, browserLanguages]);
+
+  const translation = useMemo<Translation>(
+    () =>
+      createTranslator<ComponentChildren>(
+        selected.catalog,
+        english,
+        selected.locale,
+      ),
+    [selected.catalog, selected.locale],
+  );
 
   return (
     <TranslationContext.Provider value={translation}>
@@ -108,15 +95,10 @@ export function useTranslation(scope: string): Translation {
   return useMemo(
     () => ({
       locale: translation.locale,
-      t: (id: string, values?: Record<string, PrimitiveType>) =>
+      t: (id: string, values?: Parameters<Translation["t"]>[1]) =>
         translation.t(`${scope}.${id}`, values),
-      rich: (
-        id: string,
-        values: Record<
-          string,
-          PrimitiveType | FormatXMLElementFn<ComponentChildren>
-        >,
-      ) => translation.rich(`${scope}.${id}`, values),
+      rich: (id: string, values: Parameters<Translation["rich"]>[1]) =>
+        translation.rich(`${scope}.${id}`, values),
     }),
     [translation, scope],
   );

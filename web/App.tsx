@@ -12,7 +12,6 @@ import AdminSettings from "./components/AdminSettings";
 import RoomConfigView from "./components/RoomConfigView";
 import { Alert } from "@vector-im/compound-web";
 import { BridgeContext } from "./context";
-import { selectWebCatalog } from "./i18n/catalogs";
 import { TranslationProvider } from "./i18n/TranslationProvider";
 
 interface IMinimalState {
@@ -31,7 +30,6 @@ interface ICompleteState extends IMinimalState {
   kind: "invite" | "admin" | "roomConfig";
   widgetApi: WA.WidgetApi;
   bridgeApi: BridgeAPI;
-  locale: string;
 }
 
 type IState = IMinimalState | ICompleteState;
@@ -51,10 +49,7 @@ function assertParam(fragment: URLSearchParams, name: string) {
 }
 
 export default class App extends Component<Record<string, never>, IState> {
-  private readonly translation = selectWebCatalog(
-    parseFragment().get("clientLanguage"),
-    navigator.languages?.length ? navigator.languages : [navigator.language],
-  );
+  private readonly clientLanguage = parseFragment().get("clientLanguage");
 
   constructor() {
     super();
@@ -130,7 +125,6 @@ export default class App extends Component<Record<string, never>, IState> {
         busy: false,
         widgetApi,
         bridgeApi,
-        locale: this.translation.locale,
       });
     } catch (ex) {
       console.error(`Failed to set up widget:`, ex);
@@ -150,10 +144,7 @@ export default class App extends Component<Record<string, never>, IState> {
 
   render() {
     return (
-      <TranslationProvider
-        catalog={this.translation.catalog}
-        locale={this.translation.locale}
-      >
+      <TranslationProvider clientLanguage={this.clientLanguage}>
         {this.renderContent()}
       </TranslationProvider>
     );

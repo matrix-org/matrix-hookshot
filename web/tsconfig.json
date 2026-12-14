@@ -14,6 +14,20 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
+    "paths": {
+      "@matrix-hookshot/common/i18n/catalogs": [
+        "../packages/common/src/i18n/catalogs.ts"
+      ],
+      "@matrix-hookshot/common/i18n/languages": [
+        "../packages/common/src/i18n/languages.ts"
+      ],
+      "@matrix-hookshot/common/i18n/runtime": [
+        "../packages/common/src/i18n/runtime.ts"
+      ],
+      "@matrix-hookshot/common/i18n/*": [
+        "../packages/common/src/i18n/strings/*"
+      ]
+    },
     "allowSyntheticDefaultImports": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
