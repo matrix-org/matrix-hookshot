@@ -89,7 +89,7 @@ const connections: Record<ConnectionType, IConnectionProps> = {
 };
 
 export default function RoomConfigView(props: IProps) {
-  const { t } = useTranslation("common.widget.room_config");
+  const { t } = useTranslation();
   const serviceScope =
     props.serviceScope && props.supportedServices[props.serviceScope]
       ? (props.serviceScope as ConnectionType)
@@ -102,7 +102,7 @@ export default function RoomConfigView(props: IProps) {
   if (activeConnectionType) {
     const ConfigComponent = connections[activeConnectionType].component;
     content = (
-      <Suspense fallback={t("loading")}>
+      <Suspense fallback={t("common|widget|config|loading")}>
         <ConfigComponent
           roomId={props.roomId}
           showHeader={props.embedType !== EmbedType.IntegrationManager}
@@ -113,7 +113,7 @@ export default function RoomConfigView(props: IProps) {
     content = (
       <>
         <section>
-          <h2> {t("integrations")} </h2>
+          <h2> {t("common|widget|config|integrations")} </h2>
           {(Object.keys(connections) as Array<ConnectionType>)
             .filter((service) => props.supportedServices[service])
             .map((connectionType: ConnectionType) => {
@@ -142,7 +142,8 @@ export default function RoomConfigView(props: IProps) {
             className={style.backButton}
             onClick={() => setActiveConnectionType(null)}
           >
-            <ChevronLeftIcon /> {t("browse_integrations")}
+            <ChevronLeftIcon />
+            {t("common|widget|config|browse_integrations")}
           </span>
         </header>
       )}

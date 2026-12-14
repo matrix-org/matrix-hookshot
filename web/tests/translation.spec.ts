@@ -10,8 +10,8 @@ import {
 describe("web translation provider", () => {
   it("renders a catalog message through the provider", () => {
     function Example() {
-      const { t } = useTranslation("common.widget");
-      return h("span", {}, t("room_config.integrations"));
+      const translation = useTranslation();
+      return h("span", {}, translation.t("common|widget|config|integrations"));
     }
     expect(
       render(
@@ -32,11 +32,11 @@ describe("web translation provider", () => {
       },
     };
     function Example() {
-      const { rich } = useTranslation("example");
+      const translation = useTranslation();
       return h(
         "p",
         {},
-        rich("summary", {
+        translation.rich("example|summary", {
           name: "Sam",
           count: 2,
           link: (chunks) => h("a", { href: "/items" }, chunks),
@@ -48,32 +48,35 @@ describe("web translation provider", () => {
     ).toBe('<p>Sam has 2 items. <a href="/items">View items</a></p>');
   });
 
-  it("keeps message lookup within the requested scope", () => {
+  it("looks up messages by their complete catalog key", () => {
     const catalog = {
       common: { widget: { action: { save: "Save" } } },
       openproject: { widget: { action: { save: "Save project" } } },
     };
     function Example() {
-      const { t } = useTranslation("openproject.widget");
-      const { t: common } = useTranslation("common.widget");
-      return h("span", {}, `${t("action.save")} / ${common("action.save")}`);
+      const translation = useTranslation();
+      return h(
+        "span",
+        {},
+        `${translation.t("openproject|widget|action|save")} / ${translation.t("common|widget|action|save")}`,
+      );
     }
     expect(
       render(h(TranslationProvider, { catalog, locale: "en" }, h(Example, {}))),
     ).toBe("<span>Save project / Save</span>");
 
     function Missing() {
-      const { t } = useTranslation("common.widget");
-      return h("span", {}, t("action.missing"));
+      const translation = useTranslation();
+      return h("span", {}, translation.t("common|widget|action|missing"));
     }
     expect(() =>
       render(h(TranslationProvider, { catalog, locale: "en" }, h(Missing, {}))),
-    ).toThrow("Unknown translation message: common.widget.action.missing");
+    ).toThrow("Unknown translation message: common|widget|action|missing");
   });
 
   it("reports missing providers and message IDs", () => {
     function Example() {
-      useTranslation("common.widget");
+      useTranslation();
       return null;
     }
     expect(() => render(h(Example, {}))).toThrow(

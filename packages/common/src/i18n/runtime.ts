@@ -1,11 +1,15 @@
 import { createIntl, createIntlCache } from "@formatjs/intl";
+import { KEY_SEPARATOR } from "matrix-web-i18n";
 import type { FormatXMLElementFn, PrimitiveType } from "intl-messageformat";
 
-/** A nested catalog of ICU messages, addressed by dotted paths. */
+/** A nested catalog of ICU messages, addressed by pipe-separated paths. */
 export interface MessageCatalog {
   /** A message or a nested group of messages. */
   readonly [key: string]: string | MessageCatalog;
 }
+
+/** Separator used for full message keys derived from nested catalog paths. */
+export const CATALOG_KEY_SEPARATOR = KEY_SEPARATOR;
 
 /** Access to localized messages and the locale used to format them. */
 export interface Translation<RichText> {
@@ -26,7 +30,7 @@ function flattenCatalog(
 ): Record<string, string> {
   return Object.fromEntries(
     Object.entries(catalog).flatMap(([key, value]) => {
-      const id = prefix ? `${prefix}.${key}` : key;
+      const id = prefix ? `${prefix}${CATALOG_KEY_SEPARATOR}${key}` : key;
       return typeof value === "string"
         ? [[id, value]]
         : Object.entries(flattenCatalog(value, id));

@@ -21,7 +21,7 @@ const DEFAULT_TEMPLATE = "New post in $FEEDNAME: $LINK";
 const FeedRecentResults: FunctionComponent<{ item: FeedResponseItem }> = ({
   item,
 }) => {
-  const { locale } = useTranslation("feeds.widget");
+  const { locale } = useTranslation();
   if (!item.secrets) {
     return null;
   }

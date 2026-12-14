@@ -83,23 +83,9 @@ export function TranslationProvider({
   );
 }
 
-function useTranslationContext(): Translation {
+/** Access messages by their full catalog key. */
+export function useTranslation(): Translation {
   const translation = useContext(TranslationContext);
   if (!translation) throw new Error("TranslationProvider is missing");
   return translation;
-}
-
-/** Access messages relative to an explicit catalog scope. */
-export function useTranslation(scope: string): Translation {
-  const translation = useTranslationContext();
-  return useMemo(
-    () => ({
-      locale: translation.locale,
-      t: (id: string, values?: Parameters<Translation["t"]>[1]) =>
-        translation.t(`${scope}.${id}`, values),
-      rich: (id: string, values: Parameters<Translation["rich"]>[1]) =>
-        translation.rich(`${scope}.${id}`, values),
-    }),
-    [translation, scope],
-  );
 }

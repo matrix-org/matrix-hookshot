@@ -38,11 +38,7 @@ vi.mock("../components/AdminSettings", () => ({ default: () => null }));
 vi.mock("../components/RoomConfigView", () => ({ default: () => null }));
 vi.mock("../components/elements/LoadingSpinner", () => ({
   LoadingSpinner: () =>
-    h(
-      "span",
-      {},
-      useTranslation("common.widget.room_config").t("integrations"),
-    ),
+    h("span", {}, useTranslation().t("common|widget|config|integrations")),
 }));
 vi.mock("@vector-im/compound-web", () => ({
   Alert: ({ title, children }: { title: string; children: unknown }) =>
@@ -51,7 +47,7 @@ vi.mock("@vector-im/compound-web", () => ({
       {},
       title,
       " ",
-      useTranslation("common.widget.room_config").t("integrations"),
+      useTranslation().t("common|widget|config|integrations"),
       " ",
       children as string,
     ),

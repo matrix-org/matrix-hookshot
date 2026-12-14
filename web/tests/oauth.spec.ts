@@ -34,8 +34,12 @@ describe("standalone OAuth page", () => {
     expect(html).toContain("You may close this window.");
     const provider = render.mock.calls[0][0];
     function Probe() {
-      const { locale, t } = useTranslation("common.widget.room_config");
-      return h("span", {}, `${locale}: ${t("integrations")}`);
+      const translation = useTranslation();
+      return h(
+        "span",
+        {},
+        `${translation.locale}: ${translation.t("common|widget|config|integrations")}`,
+      );
     }
     expect(
       renderToString(h(provider.type, provider.props, h(Probe, {}))),

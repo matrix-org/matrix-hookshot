@@ -20,7 +20,7 @@ describe("widget translation build", () => {
       messageLanguage: "fr",
       locale: "fr-CA",
       catalog: {
-        common: { widget: { room_config: { integrations: "Intégrations" } } },
+        common: { widget: { config: { integrations: "Intégrations" } } },
       },
     });
   }, 30000);
