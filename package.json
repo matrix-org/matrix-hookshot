@@ -51,7 +51,12 @@
     "storybook": "storybook dev -p 9006",
     "generate-default-config": "ts-node src/config/Defaults.ts --config > config.sample.yml",
     "validate-config": "ts-node src/config/Config.ts",
-    "validate-i18n": "node scripts/i18n/validate.mjs && formatjs verify 'i18n/*.json' --source-locale en --structural-equality --extra-keys"
+    "i18n:extract": "pnpm --filter @matrix-hookshot/common i18n:extract",
+    "i18n:sort": "pnpm --filter @matrix-hookshot/common i18n:sort",
+    "i18n:compare": "pnpm --filter @matrix-hookshot/common i18n:compare",
+    "i18n:rekey": "pnpm --filter @matrix-hookshot/common i18n:rekey",
+    "i18n:lint": "pnpm --filter @matrix-hookshot/common i18n:lint",
+    "validate-i18n": "node scripts/i18n/validate.mjs && pnpm run i18n:lint && formatjs verify 'packages/common/src/i18n/strings/*.json' --source-locale en_EN --structural-equality --extra-keys"
   },
   "dependencies": {
     "@alloc/quick-lru": "^5.2.0",

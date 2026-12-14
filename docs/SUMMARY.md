@@ -27,6 +27,7 @@
 
 - [Contributing](./dev/contributing.md)
 - [Setup](./dev/setup.md)
+- [Translating](./dev/translating.md)
 
 # 🥼 Advanced
 

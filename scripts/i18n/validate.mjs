@@ -14,7 +14,10 @@ export function validateKeys(catalog, prefix = "") {
 }
 
 async function main() {
-  const directory = new URL("../../i18n/", import.meta.url);
+  const directory = new URL(
+    "../../packages/common/src/i18n/strings/",
+    import.meta.url,
+  );
   for (const file of (await readdir(directory)).filter((file) =>
     file.endsWith(".json"),
   )) {
