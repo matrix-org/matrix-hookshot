@@ -3,9 +3,9 @@ import {
   resolveFormattingLocale,
   resolveLanguagePreference,
   resolveMessageLanguage,
-} from "../utils/locale";
+} from "../../src/i18n/locale.js";
 
-describe("widget locale resolution", () => {
+describe("locale resolution", () => {
   it("prefers and canonicalizes the client language", () => {
     expect(resolveLanguagePreference("fr-ca", ["de-DE"])).toBe("fr-CA");
   });

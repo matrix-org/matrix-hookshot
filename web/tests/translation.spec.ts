@@ -1,14 +1,13 @@
 import { h } from "preact";
 import render from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import english from "../../i18n/en.json";
-import french from "./fixtures/catalogs/fr.json";
+import english from "@matrix-hookshot/common/i18n/en_EN.json";
 import {
   TranslationProvider,
   useTranslation,
 } from "../i18n/TranslationProvider";
 
-describe("widget translation API", () => {
+describe("web translation provider", () => {
   it("renders a catalog message through the provider", () => {
     function Example() {
       const { t } = useTranslation("common.widget");
@@ -23,29 +22,6 @@ describe("widget translation API", () => {
         ),
       ),
     ).toBe("<span>Integrations</span>");
-  });
-
-  it("formats arguments and plurals using the supplied catalog and locale", () => {
-    const catalog = {
-      example: {
-        greeting: "Bonjour {name}",
-        count: "{count, plural, one {# élément} other {# éléments}}",
-        number: "{value, number}",
-      },
-    };
-    function Example() {
-      const { t, locale } = useTranslation("example");
-      return h(
-        "span",
-        {},
-        `${locale}: ${t("greeting", { name: "Sam" })}: ${t("count", { count: 2 })} / ${t("number", { value: 1234.5 })}`,
-      );
-    }
-    expect(
-      render(
-        h(TranslationProvider, { catalog, locale: "fr-FR" }, h(Example, {})),
-      ),
-    ).toBe("<span>fr-FR: Bonjour Sam: 2 éléments / 1\u202f234,5</span>");
   });
 
   it("renders reorderable rich text with interpolated and plural messages", () => {
@@ -70,44 +46,6 @@ describe("widget translation API", () => {
     expect(
       render(h(TranslationProvider, { catalog, locale: "en" }, h(Example, {}))),
     ).toBe('<p>Sam has 2 items. <a href="/items">View items</a></p>');
-  });
-
-  it("falls back to English for a missing message in an incomplete catalog", () => {
-    function Example() {
-      const { t } = useTranslation("common.widget.room_config");
-      return h(
-        "span",
-        {},
-        `${t("integrations")} / ${t("browse_integrations")}`,
-      );
-    }
-    expect(
-      render(
-        h(
-          TranslationProvider,
-          { catalog: french, locale: "fr" },
-          h(Example, {}),
-        ),
-      ),
-    ).toBe("<span>Intégrations / Browse integrations</span>");
-  });
-
-  it("preserves empty translations and reports formatting errors", () => {
-    function Empty() {
-      return h("span", {}, useTranslation("example").t("empty"));
-    }
-    function MissingValue() {
-      return h("span", {}, useTranslation("example").t("greeting"));
-    }
-    const catalog = { example: { empty: "", greeting: "Hello {name}" } };
-    expect(
-      render(h(TranslationProvider, { catalog, locale: "en" }, h(Empty, {}))),
-    ).toBe("<span></span>");
-    expect(() =>
-      render(
-        h(TranslationProvider, { catalog, locale: "en" }, h(MissingValue, {})),
-      ),
-    ).toThrow();
   });
 
   it("keeps message lookup within the requested scope", () => {

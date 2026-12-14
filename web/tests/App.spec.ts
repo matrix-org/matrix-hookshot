@@ -59,18 +59,15 @@ vi.mock("@vector-im/compound-web", () => ({
 
 import App from "../App";
 
-describe("widget locale initialization", () => {
+describe("widget language initialization", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it.each([
-    ["&clientLanguage=en-GB", "en-GB"],
-    ["&clientLanguage=fr-ca", "en"],
-    ["", "en-US"],
-    ["&clientLanguage=$org.matrix.msc2873.client_language", "en-US"],
-    ["&clientLanguage=invalid_locale", "en-US"],
+    ["&clientLanguage=fr-ca", "fr-ca"],
+    ["", null],
   ])(
-    "resolves the locale from a widget URL with %s",
-    async (suffix, expected) => {
+    "passes the client language from the widget URL with %s to the provider",
+    (suffix, expected) => {
       vi.stubGlobal("window", {
         location: {
           hash: `#/?kind=roomConfig&roomId=!room&widgetId=widget${suffix}`,
@@ -78,15 +75,8 @@ describe("widget locale initialization", () => {
           pathname: "/widgetapi/v1/static/",
         },
       });
-      vi.stubGlobal("navigator", { languages: ["en-US"], language: "en-US" });
       const app = new App();
-      const setState = vi.spyOn(app, "setState");
-
-      await app.componentDidMount();
-
-      expect(setState).toHaveBeenCalledWith(
-        expect.objectContaining({ locale: expected, busy: false }),
-      );
+      expect(app.render().props.clientLanguage).toBe(expected);
     },
   );
 

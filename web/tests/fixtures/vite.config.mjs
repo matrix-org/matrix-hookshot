@@ -9,7 +9,7 @@ export default defineConfig({
     outDir: resolve("node_modules/.cache/widget-i18n-fixture"),
     emptyOutDir: true,
     lib: {
-      entry: resolve("web/i18n/catalogs.ts"),
+      entry: resolve("web/i18n/TranslationProvider.tsx"),
       formats: ["es"],
       fileName: "translation",
     },

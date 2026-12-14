@@ -33,16 +33,12 @@ describe("standalone OAuth page", () => {
     expect(html).toContain("Your GitHub account has been connected.");
     expect(html).toContain("You may close this window.");
     const provider = render.mock.calls[0][0];
-    expect(provider.props.locale).toBe("en");
     function Probe() {
-      return h(
-        "span",
-        {},
-        useTranslation("common.widget.room_config").t("integrations"),
-      );
+      const { locale, t } = useTranslation("common.widget.room_config");
+      return h("span", {}, `${locale}: ${t("integrations")}`);
     }
     expect(
       renderToString(h(provider.type, provider.props, h(Probe, {}))),
-    ).toContain("Integrations");
+    ).toContain("en: Integrations");
   });
 });
