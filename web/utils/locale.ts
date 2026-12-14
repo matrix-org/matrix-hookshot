@@ -47,8 +47,9 @@ function findCatalog(
  * - A valid client language wins. Try its exact catalog, then its base
  *   language. If neither exists, use English without checking the browser.
  * - If the client value is missing or invalid, check browser preferences in
- *   order. For a two-part preference, try the exact catalog, then the base
- *   language. Match other tags exactly.
+ *   order. For a language tag with exactly one subtag (for example, `fr-CA`),
+ *   try the exact catalog, then the base language (`fr`). Tags with multiple
+ *   subtags must match exactly (for example, `zh-Hant-TW`).
  * - If no preference matches, use English. Never choose a different regional
  *   catalog as a sibling.
  *
@@ -81,8 +82,14 @@ export function resolveMessageLanguage(
     .map(normalizeLanguage)
     .filter((value) => value !== undefined);
   for (const preference of preferences) {
-    const hasTwoParts = preference.split("-").length === 2;
-    const messageLanguage = findCatalog(preference, available, hasTwoParts);
+    // Only strip a single subtag on fallback. Multiple subtags can distinguish
+    // locale variants, so those preferences require an exact catalog.
+    const allowBaseLanguage = preference.split("-").length === 2;
+    const messageLanguage = findCatalog(
+      preference,
+      available,
+      allowBaseLanguage,
+    );
     if (messageLanguage) {
       return { languagePreference: preference, messageLanguage };
     }
