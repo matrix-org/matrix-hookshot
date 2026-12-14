@@ -5,9 +5,12 @@
   "type": "module",
   "license": "SEE LICENSE IN README.md",
   "scripts": {
-    "prepare": "vite build",
+    "prepare": "pnpm --filter @matrix-hookshot/common build && vite build",
     "lint:types": "tsc --noEmit",
     "test": "vitest --config vitest.config.ts run"
+  },
+  "dependencies": {
+    "@matrix-hookshot/common": "workspace:*"
   },
   "devDependencies": {
     "@element-hq/element-web-module-api": "2.2.0",

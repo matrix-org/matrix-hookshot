@@ -1,0 +1,76 @@
+import { createIntl, createIntlCache } from "@formatjs/intl";
+import type { FormatXMLElementFn, PrimitiveType } from "intl-messageformat";
+
+/** A nested catalog of ICU messages, addressed by dotted paths. */
+export interface MessageCatalog {
+  /** A message or a nested group of messages. */
+  readonly [key: string]: string | MessageCatalog;
+}
+
+/** Access to localized messages and the locale used to format them. */
+export interface Translation<RichText> {
+  /** The locale used for formatting message values. */
+  readonly locale: string;
+  /** Format a plain-text message with optional ICU values. */
+  t(id: string, values?: Record<string, PrimitiveType>): string;
+  /** Format a message with values and rich-text tag handlers. */
+  rich(
+    id: string,
+    values: Record<string, PrimitiveType | FormatXMLElementFn<RichText>>,
+  ): string | RichText | (string | RichText)[];
+}
+
+function flattenCatalog(
+  catalog: MessageCatalog,
+  prefix = "",
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(catalog).flatMap(([key, value]) => {
+      const id = prefix ? `${prefix}.${key}` : key;
+      return typeof value === "string"
+        ? [[id, value]]
+        : Object.entries(flattenCatalog(value, id));
+    }),
+  );
+}
+
+/** Create a FormatJS translator with per-message English fallback. */
+export function createTranslator<RichText>(
+  catalog: MessageCatalog,
+  english: MessageCatalog,
+  locale: string,
+): Translation<RichText> {
+  const messages = { ...flattenCatalog(english), ...flattenCatalog(catalog) };
+  const intl = createIntl<RichText>(
+    {
+      locale,
+      messages,
+      fallbackOnEmptyString: false,
+      onError: (error) => {
+        throw error;
+      },
+    },
+    createIntlCache(),
+  );
+  const requireMessage = (id: string) => {
+    if (!Object.hasOwn(messages, id)) {
+      throw new Error(`Unknown translation message: ${id}`);
+    }
+  };
+
+  return {
+    locale,
+    t(id, values) {
+      requireMessage(id);
+      const result = intl.formatMessage({ id }, values);
+      if (typeof result !== "string") {
+        throw new Error(`Translation message is not plain text: ${id}`);
+      }
+      return result;
+    },
+    rich(id, values) {
+      requireMessage(id);
+      return intl.formatMessage({ id }, values);
+    },
+  };
+}

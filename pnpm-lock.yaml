@@ -231,9 +231,9 @@ importers:
       '@alloc/quick-lru':
         specifier: ^5.2.0
         version: 5.3.0
-      '@formatjs/intl':
-        specifier: ^6.2.1
-        version: 6.2.1
+      '@matrix-hookshot/common':
+        specifier: workspace:*
+        version: link:packages/common
       '@octokit/auth-app':
         specifier: ^6.0.2
         version: 6.1.4
@@ -282,9 +282,6 @@ importers:
       http-status-codes:
         specifier: ^2.2.0
         version: 2.3.0
-      intl-messageformat:
-        specifier: ^12.2.1
-        version: 12.2.1
       ioredis:
         specifier: ^5.6.1
         version: 5.11.1
@@ -504,6 +501,10 @@ importers:
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(vite@7.3.7(@types/node@24.13.6)(sass@1.101.0)(yaml@2.9.1))
 
   modules/openproject/element-web:
+    dependencies:
+      '@matrix-hookshot/common':
+        specifier: workspace:*
+        version: link:../../../packages/common
     devDependencies:
       '@element-hq/element-web-module-api':
         specifier: 2.2.0
@@ -550,6 +551,22 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(vite@7.3.7(@types/node@24.13.6)(sass@1.101.0)(yaml@2.9.1))
+
+  packages/common:
+    dependencies:
+      '@formatjs/intl':
+        specifier: ^6.2.1
+        version: 6.2.1
+      intl-messageformat:
+        specifier: ^12.2.1
+        version: 12.2.1
+      matrix-web-i18n:
+        specifier: 3.6.0
+        version: 3.6.0
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
 
 packages:
 

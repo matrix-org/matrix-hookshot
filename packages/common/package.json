@@ -1,0 +1,71 @@
+{
+  "name": "@matrix-hookshot/common",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./i18n/runtime": {
+      "import": {
+        "types": "./lib/esm/i18n/runtime.d.ts",
+        "default": "./lib/esm/i18n/runtime.js"
+      },
+      "require": {
+        "types": "./lib/cjs/i18n/runtime.d.ts",
+        "default": "./lib/cjs/i18n/runtime.js"
+      }
+    },
+    "./i18n/catalogs": {
+      "import": {
+        "types": "./lib/esm/i18n/catalogs.d.ts",
+        "default": "./lib/esm/i18n/catalogs.js"
+      },
+      "require": {
+        "types": "./lib/cjs/i18n/catalogs.d.ts",
+        "default": "./lib/cjs/i18n/catalogs.js"
+      }
+    },
+    "./i18n/locale": {
+      "import": {
+        "types": "./lib/esm/i18n/locale.d.ts",
+        "default": "./lib/esm/i18n/locale.js"
+      },
+      "require": {
+        "types": "./lib/cjs/i18n/locale.d.ts",
+        "default": "./lib/cjs/i18n/locale.js"
+      }
+    },
+    "./i18n/languages": {
+      "import": {
+        "types": "./lib/esm/i18n/languages.d.ts",
+        "default": "./lib/esm/i18n/languages.js"
+      },
+      "require": {
+        "types": "./lib/cjs/i18n/languages.d.ts",
+        "default": "./lib/cjs/i18n/languages.js"
+      }
+    },
+    "./i18n/*": {
+      "import": "./src/i18n/strings/*",
+      "require": "./src/i18n/strings/*"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && cp cjs/package.json lib/cjs/package.json",
+    "i18n:extract": "matrix-gen-i18n ../../src ../../web ../../modules",
+    "i18n:sort": "matrix-sort-i18n src/i18n/strings/*.json",
+    "i18n:compare": "matrix-compare-i18n-files",
+    "i18n:rekey": "matrix-i18n-rekey",
+    "i18n:lint": "matrix-i18n-lint"
+  },
+  "matrix_i18n_extra_translation_funcs": [
+    "t"
+  ],
+  "dependencies": {
+    "@formatjs/intl": "^6.2.1",
+    "intl-messageformat": "^12.2.1",
+    "matrix-web-i18n": "3.6.0"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}

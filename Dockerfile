@@ -22,6 +22,7 @@ WORKDIR /src
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY modules ./modules
+COPY packages ./packages
 RUN corepack enable pnpm
 RUN pnpm config set store-dir /cache/pnpm-store
 RUN pnpm install --frozen-lockfile
@@ -40,6 +41,7 @@ RUN apt-get update && apt-get install -y openssl ca-certificates
 
 COPY --from=builder /src/pnpm-lock.yaml /src/package.json /src/pnpm-workspace.yaml ./
 COPY --from=builder /cache/pnpm-store /cache/pnpm-store
+COPY --from=builder /src/packages ./packages
 RUN corepack enable pnpm
 RUN pnpm config set store-dir /cache/pnpm-store
 
