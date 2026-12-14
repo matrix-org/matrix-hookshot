@@ -89,10 +89,10 @@ describe("message language selection", () => {
     });
   });
 
-  it("tries exact and base catalogs for browser locales with scripts and extensions", () => {
+  it("matches browser locales with scripts and extensions exactly", () => {
     expect(
       resolveMessageLanguage(null, ["zh-Hant-TW", "fr"], ["en", "zh", "fr"]),
-    ).toEqual({ languagePreference: "zh-Hant-TW", messageLanguage: "zh" });
+    ).toEqual({ languagePreference: "fr", messageLanguage: "fr" });
     expect(
       resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh", "zh-Hant-TW"]),
     ).toEqual({
@@ -101,10 +101,16 @@ describe("message language selection", () => {
     });
     expect(
       resolveMessageLanguage(null, ["fr-CA-u-nu-latn"], ["en", "fr"]),
-    ).toEqual({ languagePreference: "fr-CA-u-nu-latn", messageLanguage: "fr" });
+    ).toEqual({ languagePreference: "fr-CA-u-nu-latn", messageLanguage: "en" });
+  });
+
+  it("does not choose a sibling regional browser catalog", () => {
     expect(
       resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh-Hant-HK"]),
     ).toEqual({ languagePreference: "zh-Hant-TW", messageLanguage: "en" });
+  });
+
+  it("falls back to the base catalog for a client locale with a script", () => {
     expect(resolveMessageLanguage("zh-Hant-TW", ["zh"], ["en", "zh"])).toEqual({
       languagePreference: "zh-Hant-TW",
       messageLanguage: "zh",
