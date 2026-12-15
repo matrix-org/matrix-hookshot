@@ -9,6 +9,11 @@
     "lib": ["dom", "es2022", "esnext"],
     "moduleResolution": "bundler",
     "types": ["vite/client"],
+    "paths": {
+      "@matrix-hookshot/common/i18n/browser-catalogs": [
+        "../../../packages/common/vite/i18n/catalogs.ts"
+      ]
+    },
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
