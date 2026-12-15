@@ -63,7 +63,6 @@ export function TranslationProvider({
   );
 }
 
-/** Access messages by their full catalog key. */
 export function useTranslation(): Translation {
   const translation = useContext(TranslationContext);
   if (!translation) throw new Error("TranslationProvider is missing");

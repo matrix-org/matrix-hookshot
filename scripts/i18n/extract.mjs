@@ -26,6 +26,7 @@ const excludedDirectories = new Set([
   "__tests__",
 ]);
 
+// Catch calls the Matrix generator cannot extract before generating a catalog.
 function checkCalls(file, source) {
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const parsed = ts.createSourceFile(

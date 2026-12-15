@@ -36,12 +36,11 @@ function findCatalog(
 }
 
 /**
- * Choose the message catalog and formatting preference for a widget viewer.
+ * Choose the message catalog and formatting preference for a viewer.
  *
- * The widget runs in an iframe. Hookshot passes the host Matrix client's
- * `org.matrix.msc2873.client_language` value in the `clientLanguage` URL
- * parameter. `availableLanguages` lists the message catalogs shipped by the
- * widget.
+ * The widget receives `clientLanguage` from the host client in its URL. The
+ * module receives it from the host API. `availableLanguages` lists the
+ * bundled message catalogs.
  *
  * Resolution rules:
  * - A valid client language wins. Try its exact catalog, then its base
@@ -82,8 +81,8 @@ export function resolveMessageLanguage(
     .map(normalizeLanguage)
     .filter((value) => value !== undefined);
   for (const preference of preferences) {
-    // Only strip a single subtag on fallback. Multiple subtags can distinguish
-    // locale variants, so those preferences require an exact catalog.
+    // Browser preferences with multiple subtags require an exact catalog.
+    // The explicit client language can fall back to its base language above.
     const allowBaseLanguage = preference.split("-").length === 2;
     const messageLanguage = findCatalog(
       preference,

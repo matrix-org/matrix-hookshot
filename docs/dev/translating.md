@@ -2,6 +2,8 @@
 
 Each language has one catalog in `packages/common/src/i18n/strings/`. `en_EN.json` is the English source. Translations follow Element Web's filename convention, such as `sv.json`, `de_DE.json`, or `pt_BR.json`. Keep the same nested keys in each file. A translation may omit messages; unknown keys are errors. Missing translated messages fall back to English.
 
+The widget and module use the client's language when it is valid. They try an exact catalog, then the base language, then English. They check browser languages only if the client language is missing or invalid. Browser languages are checked in order; a tag with one subtag can fall back to its base language, while a tag with multiple subtags needs an exact match. For example, `fr-CA` can use a `fr` catalog and keep `fr-CA` for date and number formatting. If the selected catalog has a different base language from the preference, formatting uses the catalog's language instead.
+
 Organize messages by scope and consumer, then by feature. Use snake_case keys:
 
 ```text
@@ -51,6 +53,6 @@ Run these commands from the repository root:
 - `pnpm run i18n:rekey 'old|key' 'new|key'` moves a key in each catalog that contains it. Add `--copy` to keep the old key. Update call sites separately.
 - `pnpm run i18n:extract` runs the Matrix generator on production sources. It writes the generated English catalog only if every discovered key has an unchanged English message and every catalog message is used. Add English messages, including ICU plural messages, and their call sites before running it. If it reports an unused message, check its call sites or remove it deliberately. Review and sort the output after extraction.
 
-The Matrix generator finds bare calls such as `t("common|widget|config|loading")` and `rich("common|widget|help", values)`. Use literal keys and destructure these functions from the translation provider before calling them. Member calls such as `translation.t(...)` are not extracted. The scan excludes test and fixture directories, test and story files, declaration files, and `node_modules`, `lib`, and `dist` directories.
+For catalog extraction to work, get `t` and `rich` from `useTranslation()` in components as shown above, and write the full key in each call, such as `t("common|widget|config|loading")`.
 
 The widget and module browser builds use Vite to discover the shared JSON catalogs and bundle them. Restart the dev server after adding or removing a catalog. The bridge provider uses the English catalog by default and can accept a catalog explicitly.
