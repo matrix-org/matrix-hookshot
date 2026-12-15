@@ -1,6 +1,6 @@
 # Message catalogs
 
-Each language has one source catalog in this directory: `en_EN.json` is the English source, and translations follow Element Web's filename convention, such as `sv.json`, `de_DE.json`, or `pt_BR.json`. Keep the same nested keys in each file. A translation may omit messages; unknown keys are errors. The build discovers the catalogs, and missing messages fall back to English.
+Each language has one catalog in `packages/common/src/i18n/strings/`. `en_EN.json` is the English source. Translations follow Element Web's filename convention, such as `sv.json`, `de_DE.json`, or `pt_BR.json`. Keep the same nested keys in each file. A translation may omit messages; unknown keys are errors. Missing translated messages fall back to English.
 
 Organize messages by scope and consumer, then by feature. Use snake_case keys:
 
@@ -37,7 +37,20 @@ For interpolation, pass values as the second argument, for example `t("common|wi
 ```
 
 ```tsx
+const { rich } = useTranslation();
+
 rich("common|widget|help", { link: (chunks) => <a href="/help">{chunks}</a> });
 ```
 
-Run `pnpm run validate-i18n` after editing catalogs. It checks catalog keys and compares translated messages with English for structural compatibility. The build runs this validation too, without a translation service. Run `pnpm run i18n:extract` to regenerate the English catalog from literal `t()` calls, and `pnpm run i18n:sort` to sort all catalogs. Keep extraction aligned with the full-key calls described in the development handover. The Vite catalog plugin discovers every JSON file in this directory at build time and bundles it into the deliverable. Restart the dev server after adding or removing a catalog. Missing translated messages use the English source.
+Run these commands from the repository root:
+
+- `pnpm run validate-i18n` checks catalog keys, runs Matrix catalog linting, and uses FormatJS to check ICU syntax and structural compatibility with English. The widget build also runs this validation.
+- `pnpm run i18n:lint` runs Matrix catalog linting on its own.
+- `pnpm run i18n:sort` sorts the catalogs in place.
+- `pnpm run i18n:compare <source> <target>` checks whether two files are identical. File paths are relative to `packages/common`.
+- `pnpm run i18n:rekey 'old|key' 'new|key'` moves a key in each catalog that contains it. Add `--copy` to keep the old key. Update call sites separately.
+- `pnpm run i18n:extract` runs the Matrix generator on production sources. It writes the generated English catalog only if every discovered key has an unchanged English message and every catalog message is used. Add English messages, including ICU plural messages, and their call sites before running it. If it reports an unused message, check its call sites or remove it deliberately. Review and sort the output after extraction.
+
+The Matrix generator finds bare calls such as `t("common|widget|config|loading")` and `rich("common|widget|help", values)`. Use literal keys and destructure these functions from the translation provider before calling them. Member calls such as `translation.t(...)` are not extracted. The scan excludes test and fixture directories, test and story files, declaration files, and `node_modules`, `lib`, and `dist` directories.
+
+The widget and module browser builds use Vite to discover the shared JSON catalogs and bundle them. Restart the dev server after adding or removing a catalog. The bridge provider uses the English catalog by default and can accept a catalog explicitly.
