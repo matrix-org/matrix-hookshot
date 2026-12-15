@@ -6,7 +6,11 @@ export type CatalogFiles = Iterable<
   readonly [filename: string, catalog: MessageCatalog]
 >;
 
-/** Index catalog files by the locale keys understood by Matrix Web i18n. */
+/**
+ * Index each catalog by its normalized filename, as Element Web does.
+ * Apply language fallback when selecting a catalog, not when indexing it.
+ * This prevents a regional catalog from matching a different region.
+ */
 export function indexCatalogFiles(
   files: CatalogFiles,
 ): Record<string, MessageCatalog> {
@@ -16,13 +20,8 @@ export function indexCatalogFiles(
       .split("/")
       .pop()!
       .replace(/\.json$/, "");
-    const languageKeys = getNormalizedLanguageKeys(language);
-    languageKeys.forEach((key, index) => {
-      // Exact catalog keys take priority over regional fallback keys.
-      if (index === 0 || !Object.hasOwn(catalogs, key)) {
-        catalogs[key] = catalog;
-      }
-    });
+    const [key] = getNormalizedLanguageKeys(language);
+    catalogs[key] = catalog;
   }
   return catalogs;
 }
