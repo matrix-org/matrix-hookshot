@@ -1,1 +1,1 @@
-Add authenticated Matrix to-device capability probing for OpenProject.
+Show OpenProject account connection status on supported work package cards.

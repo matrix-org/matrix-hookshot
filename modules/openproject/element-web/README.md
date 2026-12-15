@@ -1,23 +1,24 @@
 # OpenProject Element Web module
 
-This package provides the OpenProject work-package message renderer for
-Element Web runtime modules.
+This package provides the OpenProject work-package message renderer for Element Web runtime modules.
 
 ## Element Web compatibility
 
-The module requires Element Web module API v2.6.0 or newer:
+The module requires Element Web module API version 2.6.0 or later within major version 2 (`^2.6.0`).
 
-```text
-^2.6.0
-```
-
-It is configured in
-[`contrib/docker/element/config.json`](../../../contrib/docker/element/config.json)
-and is loaded from:
+It is configured in [`contrib/docker/element/config.json`](../../../contrib/docker/element/config.json) and is loaded from:
 
 ```text
 /modules/v1/static/openproject.js
 ```
+
+## Connection status
+
+To show connection status on work-package cards, enable Hookshot's client integration API and configure Element Web with the selected OpenProject bot. See the [OpenProject setup guide](../../../docs/setup/openproject.md#work-package-connection-status) for configuration and prerequisites.
+
+The module checks supported work-package anchor events sent by that bot. An anchor is the initial full work-package event in the room. Other work-package messages use the existing renderer without the connection check.
+
+The card shows whether the viewer's OpenProject account is connected or the check is unavailable. The user can retry an unavailable check. Assign and Done actions are not yet available.
 
 ## Build and deployment
 
