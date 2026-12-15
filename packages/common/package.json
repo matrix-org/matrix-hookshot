@@ -53,10 +53,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && cp cjs/package.json lib/cjs/package.json",
     "i18n:extract": "node ../../scripts/i18n/extract.mjs",
-    "i18n:sort": "matrix-sort-i18n src/i18n/strings/*.json",
+    "i18n:sort": "find src/i18n/strings src/i18n/drafts -maxdepth 1 -type f -name '*.json' -exec matrix-sort-i18n {} +",
     "i18n:compare": "matrix-compare-i18n-files",
-    "i18n:rekey": "matrix-i18n-rekey",
-    "i18n:lint": "matrix-i18n-lint"
+    "i18n:rekey": "matrix-i18n-rekey"
   },
   "matrix_i18n_extra_translation_funcs": [
     "t",
