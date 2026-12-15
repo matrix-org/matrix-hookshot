@@ -2,6 +2,12 @@
 
 set -euo pipefail
 
+mode=${1:-production}
+if [[ "$mode" != "production" && "$mode" != "development" ]]; then
+  echo "Unknown build mode: $mode" >&2
+  exit 1
+fi
+
 shopt -s nullglob
 module_packages=(modules/*/*/package.json)
 
@@ -11,7 +17,7 @@ for package_file in "${module_packages[@]}"; do
   public_artifact="public/$module_dir/index.js"
 
   echo "Building $module_dir"
-  pnpm --dir "$module_dir" run prepare
+  pnpm --dir "$module_dir" run build --mode "$mode"
 
   if [[ ! -f "$artifact" ]]; then
     echo "Module build did not produce $artifact" >&2

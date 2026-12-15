@@ -2,6 +2,7 @@ import { h } from "preact";
 import render from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import english from "@matrix-hookshot/common/i18n/en_EN.json";
+import draft from "./fixtures/drafts/zz_ZZ.json";
 import {
   TranslationProvider,
   useTranslation,
@@ -22,6 +23,27 @@ describe("web translation provider", () => {
         ),
       ),
     ).toBe("<span>Integrations</span>");
+  });
+
+  it("renders an explicit draft catalog and falls back to English", () => {
+    function Example() {
+      const translation = useTranslation();
+      return h(
+        "span",
+        {},
+        `${translation.t("common|widget|config|integrations")} / ${translation.t("common|widget|config|browse_integrations")}`,
+      );
+    }
+    const output = render(
+      h(
+        TranslationProvider,
+        { catalog: draft, locale: "sv-SE" },
+        h(Example, {}),
+      ),
+    );
+    expect(output).toBe(
+      "<span>Draft only: integrations / Browse integrations</span>",
+    );
   });
 
   it("renders reorderable rich text with interpolated and plural messages", () => {

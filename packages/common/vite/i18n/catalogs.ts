@@ -3,12 +3,17 @@ import type { MessageCatalog } from "../../src/i18n/runtime.js";
 import type { ImportGlobFunction } from "vite";
 
 declare global {
+  interface ImportMetaEnv {
+    MODE: string;
+  }
+
   interface ImportMeta {
+    readonly env: ImportMetaEnv;
     glob: ImportGlobFunction;
   }
 }
 
-const files = import.meta.glob<MessageCatalog>(
+const publishedFiles = import.meta.glob<MessageCatalog>(
   "../../src/i18n/strings/*.json",
   {
     eager: true,
@@ -16,7 +21,20 @@ const files = import.meta.glob<MessageCatalog>(
   },
 );
 
-const catalogs = indexCatalogFiles(Object.entries(files));
+const draftFiles =
+  import.meta.env.MODE === "development"
+    ? import.meta.glob<MessageCatalog>("../../src/i18n/drafts/*.json", {
+        eager: true,
+        import: "default",
+      })
+    : {};
+
+// Draft catalogs override published catalogs with the same locale.
+// This applies only in development.
+const catalogs = indexCatalogFiles([
+  ...Object.entries(publishedFiles),
+  ...Object.entries(draftFiles),
+]);
 
 function getBrowserLanguages(): readonly string[] {
   if (typeof navigator === "undefined") return [];

@@ -25,9 +25,9 @@ jobs:
           node-version-file: .node-version
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
+      - run: pnpm build:modules
       - run: pnpm lint:storybook
       - run: pnpm --filter openproject-module lint:types
-      - run: pnpm --filter openproject-module prepare
       - run: pnpm build:storybook
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

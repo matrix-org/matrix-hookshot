@@ -46,8 +46,7 @@ rich("common|widget|help", { link: (chunks) => <a href="/help">{chunks}</a> });
 
 Run these commands from the repository root:
 
-- `pnpm run validate-i18n` checks catalog keys, runs Matrix catalog linting, and uses FormatJS to check ICU syntax and structural compatibility with English. The widget build also runs this validation.
-- `pnpm run i18n:lint` runs Matrix catalog linting on its own.
+- `pnpm run validate-i18n` checks published and draft catalog keys and ICU syntax, and compares their messages with English using FormatJS. Full development and production builds run this validation.
 - `pnpm run i18n:sort` sorts the catalogs in place.
 - `pnpm run i18n:compare <source> <target>` checks whether two files are identical. File paths are relative to `packages/common`.
 - `pnpm run i18n:rekey 'old|key' 'new|key'` moves a key in each catalog that contains it. Add `--copy` to keep the old key. Update call sites separately.
@@ -55,4 +54,12 @@ Run these commands from the repository root:
 
 For catalog extraction to work, get `t` and `rich` from `useTranslation()` in components as shown above, and write the full key in each call, such as `t("common|widget|config|loading")`.
 
-The widget and module browser builds use Vite to discover the shared JSON catalogs and bundle them. Restart the dev server after adding or removing a catalog. The bridge provider uses the English catalog by default and can accept a catalog explicitly.
+An invalid draft can cause a production build to fail validation even though the draft will not be included in the output.
+
+The widget and module browser builds use Vite to discover the shared JSON catalogs and bundle them. Restart the widget dev server after adding or removing a catalog. The bridge provider uses the English catalog by default and can accept a catalog explicitly.
+
+Put draft catalogs in `packages/common/src/i18n/drafts/`. Development builds include them. If a draft has the same locale as a published catalog, it replaces the whole published catalog. Messages missing from the draft fall back to English. `pnpm build` and Docker builds exclude drafts from browser assets. See the [development setup guide](./setup.md) for the build and run commands.
+
+When a draft is reviewed and ready to publish, move it into `packages/common/src/i18n/strings/`, replacing any published catalog for the same locale, and run `pnpm validate-i18n`. A production build will discover it automatically.
+
+After the initial development build, run `pnpm build:web:dev` to rebuild the widget or `pnpm build:modules:dev` to rebuild the modules. Refresh the widget or reload Element Web to see changes. You can also use `pnpm dev:web` for widget development; restart it after adding or removing a catalog. Restart the bridge after changing its published English catalog.

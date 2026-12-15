@@ -9,7 +9,14 @@ If you are less familar, then we have a [Docker Compose](https://docs.docker.com
 
 Follow the [local install process](https://matrix-org.github.io/matrix-hookshot/latest/setup.html#local-installation), and the [configuration guide](https://matrix-org.github.io/matrix-hookshot/latest/setup.html#configuration).
 
-Once that's done, make changes at will and simply run `pnpm run build` and then `pnpm start` to run your new changes.
+Build and start Hookshot from the repository root:
+
+```sh
+pnpm build:dev
+pnpm start
+```
+
+The development build includes draft catalogs. See the [translation guide](./translating.md) for catalog changes and the [installation guide](../setup.md) for production builds.
 
 Keep in mind that the widgets feature does federated lookups, which do not work well over HTTP / `localhost`. To get around this, include the follwing
 in your config file:
@@ -27,6 +34,8 @@ in production.
 ## Docker Compose
 
 The only hard requirements for this process are that you have Docker compose installed.
+
+Docker Compose builds the production image, which excludes draft catalogs.
 
 The steps to a complete test environment are as follows:
 
