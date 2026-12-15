@@ -1,10 +1,7 @@
 import { createContext } from "preact";
 import type { ComponentChildren } from "preact";
 import { useContext, useMemo } from "preact/hooks";
-import {
-  indexCatalogFiles,
-  selectCatalog,
-} from "@matrix-hookshot/common/i18n/catalogs";
+import { selectBrowserCatalog } from "@matrix-hookshot/common/i18n/browser-catalogs";
 import { createTranslator } from "@matrix-hookshot/common/i18n/runtime";
 import type {
   MessageCatalog,
@@ -15,29 +12,12 @@ import english from "@matrix-hookshot/common/i18n/en_EN.json";
 export type { MessageCatalog };
 export type Translation = CommonTranslation<ComponentChildren>;
 
-const files = import.meta.glob<MessageCatalog>("@catalogs/*.json", {
-  eager: true,
-  import: "default",
-});
-const catalogs = indexCatalogFiles(Object.entries(files));
-
-function getBrowserLanguages(): readonly string[] {
-  if (typeof navigator === "undefined") return [];
-  return navigator.languages?.length
-    ? navigator.languages
-    : [navigator.language];
-}
-
 /** Select a bundled catalog for the viewer's language preferences. */
 export function selectWebCatalog(
   clientLanguage: string | null | undefined,
   browserLanguages?: readonly string[],
 ) {
-  return selectCatalog(
-    clientLanguage,
-    browserLanguages ?? getBrowserLanguages(),
-    catalogs,
-  );
+  return selectBrowserCatalog(clientLanguage, browserLanguages);
 }
 
 const TranslationContext = createContext<Translation | undefined>(undefined);

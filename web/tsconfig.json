@@ -15,6 +15,9 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "paths": {
+      "@matrix-hookshot/common/i18n/browser-catalogs": [
+        "../packages/common/vite/i18n/catalogs.ts"
+      ],
       "@matrix-hookshot/common/i18n/catalogs": [
         "../packages/common/src/i18n/catalogs.ts"
       ],

@@ -44,6 +44,7 @@
         "default": "./lib/cjs/i18n/languages.js"
       }
     },
+    "./i18n/browser-catalogs": "./vite/i18n/catalogs.ts",
     "./i18n/*": {
       "import": "./src/i18n/strings/*",
       "require": "./src/i18n/strings/*"

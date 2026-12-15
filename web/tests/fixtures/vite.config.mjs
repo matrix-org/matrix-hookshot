@@ -4,7 +4,13 @@ import { resolve } from "node:path";
 
 export default defineConfig({
   plugins: [preact()],
-  resolve: { alias: { "@catalogs": resolve("web/tests/fixtures/catalogs") } },
+  resolve: {
+    alias: {
+      "@matrix-hookshot/common/i18n/browser-catalogs": resolve(
+        "web/tests/fixtures/browser-catalogs.ts",
+      ),
+    },
+  },
   build: {
     outDir: resolve("node_modules/.cache/widget-i18n-fixture"),
     emptyOutDir: true,
