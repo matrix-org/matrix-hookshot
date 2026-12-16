@@ -21,7 +21,7 @@ function Example() {
 }
 
 describe("module translation provider", () => {
-  it("provides the client language and falls back to English for missing messages", () => {
+  it("uses the selected catalog locale and falls back to English for missing messages", () => {
     expect(
       renderToStaticMarkup(
         React.createElement(
@@ -30,7 +30,7 @@ describe("module translation provider", () => {
           React.createElement(Example),
         ),
       ),
-    ).toBe("<span>fr-CA: Intégrations / Browse integrations</span>");
+    ).toBe("<span>fr: Intégrations / Browse integrations</span>");
   });
 
   it("reports a missing provider", () => {

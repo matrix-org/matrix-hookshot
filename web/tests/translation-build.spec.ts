@@ -46,7 +46,7 @@ describe("widget translation build", () => {
     expect(bundle.selectWebCatalog("fr-CA", ["en"])).toMatchObject({
       languagePreference: "fr-CA",
       messageLanguage: "fr",
-      locale: "fr-CA",
+      locale: "fr",
       catalog: {
         common: { widget: { config: { integrations: "Intégrations" } } },
       },

@@ -56,10 +56,6 @@ describe("message language selection", () => {
       languagePreference: "fr-CA",
       messageLanguage: "en",
     });
-    expect(resolveMessageLanguage("zh-Hant-TW", [], ["en", "zh"])).toEqual({
-      languagePreference: "zh-Hant-TW",
-      messageLanguage: "zh",
-    });
   });
 
   it("selects an exact client catalog case-insensitively", () => {
@@ -88,32 +84,48 @@ describe("message language selection", () => {
     });
   });
 
-  it("matches browser locales with scripts and extensions exactly", () => {
+  it("uses the language fallback for two-part script tags", () => {
+    expect(resolveMessageLanguage("zh-Hant", [], ["en", "zh"])).toEqual({
+      languagePreference: "zh-Hant",
+      messageLanguage: "zh",
+    });
+    expect(resolveMessageLanguage(null, ["zh-Hant"], ["en", "zh"])).toEqual({
+      languagePreference: "zh-Hant",
+      messageLanguage: "zh",
+    });
+  });
+
+  it("requires exact catalogs for longer script and extension tags", () => {
     expect(
-      resolveMessageLanguage(null, ["zh-Hant-TW", "fr"], ["en", "zh", "fr"]),
-    ).toEqual({ languagePreference: "fr", messageLanguage: "fr" });
-    expect(
-      resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh", "zh-Hant-TW"]),
+      resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh-Hant-TW"]),
     ).toEqual({
       languagePreference: "zh-Hant-TW",
       messageLanguage: "zh-Hant-TW",
     });
     expect(
+      resolveMessageLanguage("zh-Hant-TW", [], ["en", "zh", "zh-Hant"]),
+    ).toEqual({
+      languagePreference: "zh-Hant-TW",
+      messageLanguage: "en",
+    });
+    expect(
+      resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh", "zh-Hant"]),
+    ).toEqual({
+      languagePreference: "zh-Hant-TW",
+      messageLanguage: "en",
+    });
+    expect(
       resolveMessageLanguage(null, ["fr-CA-u-nu-latn"], ["en", "fr"]),
-    ).toEqual({ languagePreference: "fr-CA-u-nu-latn", messageLanguage: "en" });
+    ).toEqual({
+      languagePreference: "fr-CA-u-nu-latn",
+      messageLanguage: "en",
+    });
   });
 
   it("does not choose a sibling regional browser catalog", () => {
     expect(
       resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh-Hant-HK"]),
     ).toEqual({ languagePreference: "zh-Hant-TW", messageLanguage: "en" });
-  });
-
-  it("falls back to the base catalog for a client locale with a script", () => {
-    expect(resolveMessageLanguage("zh-Hant-TW", ["zh"], ["en", "zh"])).toEqual({
-      languagePreference: "zh-Hant-TW",
-      messageLanguage: "zh",
-    });
   });
 
   it("falls back to English when no browser language matches", () => {
