@@ -12,10 +12,7 @@ import AdminSettings from "./components/AdminSettings";
 import RoomConfigView from "./components/RoomConfigView";
 import { Alert } from "@vector-im/compound-web";
 import { BridgeContext, LocaleContext } from "./context";
-import {
-  resolveFormattingLocale,
-  resolveMessageLanguage,
-} from "./utils/locale";
+import { resolveMessageLanguage } from "./utils/locale";
 
 interface IMinimalState {
   error: string | null;
@@ -66,17 +63,15 @@ export default class App extends Component<Record<string, never>, IState> {
       // Start widgeting
       const qs = parseFragment();
       // English is the only message language until catalogs are introduced.
-      const { languagePreference, messageLanguage } = resolveMessageLanguage(
+      const { messageLanguage } = resolveMessageLanguage(
         qs.get("clientLanguage"),
         navigator.languages?.length
           ? navigator.languages
           : [navigator.language],
         ["en"],
       );
-      const locale = resolveFormattingLocale(
-        languagePreference,
-        messageLanguage,
-      );
+      // Format dates using the selected message catalog, like Element Web.
+      const locale = messageLanguage;
       const widgetId = assertParam(qs, "widgetId");
       const roomId = assertParam(qs, "roomId");
       const widgetKind = qs.get("kind") as "invite" | "admin" | "roomConfig";

@@ -44,11 +44,11 @@ describe("widget locale initialization", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it.each([
-    ["&clientLanguage=en-GB", "en-GB"],
+    ["&clientLanguage=en-GB", "en"],
     ["&clientLanguage=fr-ca", "en"],
-    ["", "en-US"],
-    ["&clientLanguage=$org.matrix.msc2873.client_language", "en-US"],
-    ["&clientLanguage=invalid_locale", "en-US"],
+    ["", "en"],
+    ["&clientLanguage=$org.matrix.msc2873.client_language", "en"],
+    ["&clientLanguage=invalid_locale", "en"],
   ])(
     "resolves the locale from a widget URL with %s",
     async (suffix, expected) => {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  resolveFormattingLocale,
   resolveLanguagePreference,
   resolveMessageLanguage,
 } from "../utils/locale";
@@ -100,29 +99,5 @@ describe("message language selection", () => {
       languagePreference: "sv-SE",
       messageLanguage: "en",
     });
-  });
-});
-
-describe("formatting locale", () => {
-  it.each([
-    ["en-GB", "en", "en-GB"],
-    ["en-US", "en", "en-US"],
-    ["fr-CA", "fr", "fr-CA"],
-    ["fr-CA", "en", "en"],
-    ["sv-SE", "en", "en"],
-    ["invalid_locale", "fr", "fr"],
-    ["", "en", "en"],
-    ["fr-CA", "invalid_locale", "en"],
-  ])(
-    "uses %s with message language %s as %s",
-    (preference, language, expected) => {
-      expect(resolveFormattingLocale(preference, language)).toBe(expected);
-    },
-  );
-
-  it("does not replace a valid unsupported client preference with a browser preference", () => {
-    const preference = resolveLanguagePreference("fr-CA", ["en-GB"]);
-    expect(preference).toBe("fr-CA");
-    expect(resolveFormattingLocale(preference, "en")).toBe("en");
   });
 });
