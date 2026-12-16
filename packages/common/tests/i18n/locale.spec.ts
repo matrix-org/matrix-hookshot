@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  resolveFormattingLocale,
   resolveLanguagePreference,
   resolveMessageLanguage,
 } from "../../src/i18n/locale.js";
@@ -57,10 +56,6 @@ describe("message language selection", () => {
       languagePreference: "fr-CA",
       messageLanguage: "en",
     });
-    expect(resolveMessageLanguage("zh-Hant-TW", [], ["en", "zh"])).toEqual({
-      languagePreference: "zh-Hant-TW",
-      messageLanguage: "zh",
-    });
   });
 
   it("selects an exact client catalog case-insensitively", () => {
@@ -89,32 +84,48 @@ describe("message language selection", () => {
     });
   });
 
-  it("matches browser locales with scripts and extensions exactly", () => {
+  it("uses the language fallback for two-part script tags", () => {
+    expect(resolveMessageLanguage("zh-Hant", [], ["en", "zh"])).toEqual({
+      languagePreference: "zh-Hant",
+      messageLanguage: "zh",
+    });
+    expect(resolveMessageLanguage(null, ["zh-Hant"], ["en", "zh"])).toEqual({
+      languagePreference: "zh-Hant",
+      messageLanguage: "zh",
+    });
+  });
+
+  it("requires exact catalogs for longer script and extension tags", () => {
     expect(
-      resolveMessageLanguage(null, ["zh-Hant-TW", "fr"], ["en", "zh", "fr"]),
-    ).toEqual({ languagePreference: "fr", messageLanguage: "fr" });
-    expect(
-      resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh", "zh-Hant-TW"]),
+      resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh-Hant-TW"]),
     ).toEqual({
       languagePreference: "zh-Hant-TW",
       messageLanguage: "zh-Hant-TW",
     });
     expect(
+      resolveMessageLanguage("zh-Hant-TW", [], ["en", "zh", "zh-Hant"]),
+    ).toEqual({
+      languagePreference: "zh-Hant-TW",
+      messageLanguage: "en",
+    });
+    expect(
+      resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh", "zh-Hant"]),
+    ).toEqual({
+      languagePreference: "zh-Hant-TW",
+      messageLanguage: "en",
+    });
+    expect(
       resolveMessageLanguage(null, ["fr-CA-u-nu-latn"], ["en", "fr"]),
-    ).toEqual({ languagePreference: "fr-CA-u-nu-latn", messageLanguage: "en" });
+    ).toEqual({
+      languagePreference: "fr-CA-u-nu-latn",
+      messageLanguage: "en",
+    });
   });
 
   it("does not choose a sibling regional browser catalog", () => {
     expect(
       resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh-Hant-HK"]),
     ).toEqual({ languagePreference: "zh-Hant-TW", messageLanguage: "en" });
-  });
-
-  it("falls back to the base catalog for a client locale with a script", () => {
-    expect(resolveMessageLanguage("zh-Hant-TW", ["zh"], ["en", "zh"])).toEqual({
-      languagePreference: "zh-Hant-TW",
-      messageLanguage: "zh",
-    });
   });
 
   it("falls back to English when no browser language matches", () => {
@@ -128,30 +139,5 @@ describe("message language selection", () => {
       languagePreference: "sv-SE",
       messageLanguage: "en",
     });
-  });
-});
-
-describe("formatting locale", () => {
-  it.each([
-    ["en-GB", "en", "en-GB"],
-    ["en-US", "en", "en-US"],
-    ["fr-CA", "fr", "fr-CA"],
-    ["zh-Hant-TW", "zh", "zh-Hant-TW"],
-    ["fr-CA", "en", "en"],
-    ["sv-SE", "en", "en"],
-    ["invalid_locale", "fr", "fr"],
-    ["", "en", "en"],
-    ["fr-CA", "invalid_locale", "en"],
-  ])(
-    "uses %s with message language %s as %s",
-    (preference, language, expected) => {
-      expect(resolveFormattingLocale(preference, language)).toBe(expected);
-    },
-  );
-
-  it("does not replace a valid unsupported client preference with a browser preference", () => {
-    const preference = resolveLanguagePreference("fr-CA", ["en-GB"]);
-    expect(preference).toBe("fr-CA");
-    expect(resolveFormattingLocale(preference, "en")).toBe("en");
   });
 });

@@ -2,7 +2,7 @@
 
 Each language has one catalog in `packages/common/src/i18n/strings/`. `en_EN.json` is the English source. Translations follow Element Web's filename convention, such as `sv.json`, `de_DE.json`, or `pt_BR.json`. Keep the same nested keys in each file. A translation may omit messages; unknown keys are errors. Missing translated messages fall back to English.
 
-The widget and module use the client's language when it is valid. They try an exact catalog, then the base language, then English. They check browser languages only if the client language is missing or invalid. Browser languages are checked in order; a tag with one subtag can fall back to its base language, while a tag with multiple subtags needs an exact match. For example, `fr-CA` can use a `fr` catalog and keep `fr-CA` for date and number formatting. If the selected catalog has a different base language from the preference, formatting uses the catalog's language instead.
+The widget and module use the client's language when it is valid. They try the normalized catalog candidates provided by Element Web's language helper, then fall back to English. Two-part tags such as `fr-CA` and `zh-Hant` can fall back to their base language; longer tags such as `zh-Hant-TW` require an exact catalog. Browser languages are checked in order only when the client language is missing or invalid, using the same candidate rules for each preference. Formatting uses the selected catalog's locale, so selecting `fr` also uses `fr` for date and number formatting. A regional preference does not select a sibling regional catalog, such as `pt-BR` for `pt-PT`.
 
 Organize messages by scope and consumer, then by feature. Use snake_case keys:
 
