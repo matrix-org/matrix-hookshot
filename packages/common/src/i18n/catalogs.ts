@@ -1,5 +1,5 @@
 import { getNormalizedLanguageKeys } from "./languages.js";
-import { resolveFormattingLocale, resolveMessageLanguage } from "./locale.js";
+import { resolveMessageLanguage } from "./locale.js";
 import type { MessageCatalog } from "./runtime.js";
 
 export type CatalogFiles = Iterable<
@@ -41,7 +41,7 @@ export function selectCatalog(
   return {
     languagePreference,
     messageLanguage,
-    locale: resolveFormattingLocale(languagePreference, messageLanguage),
+    locale: messageLanguage,
     catalog: catalogs[messageLanguage],
   };
 }

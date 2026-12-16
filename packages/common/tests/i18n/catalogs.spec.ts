@@ -38,4 +38,14 @@ describe("catalog selection", () => {
       );
     }
   });
+
+  it("uses the selected catalog language for formatting", () => {
+    const catalogs = indexCatalogFiles([
+      ["en_EN.json", english],
+      ["pt.json", portuguese],
+    ]);
+
+    expect(selectCatalog("pt-PT", [], catalogs).locale).toBe("pt");
+    expect(selectCatalog("en-GB", [], catalogs).locale).toBe("en");
+  });
 });

@@ -36,7 +36,7 @@ function findCatalog(
 }
 
 /**
- * Choose the message catalog and formatting preference for a viewer.
+ * Choose the message catalog for a viewer.
  *
  * The widget receives `clientLanguage` from the host client in its URL. The
  * module receives it from the host API. `availableLanguages` lists the
@@ -55,9 +55,9 @@ function findCatalog(
  * `languagePreference` uses standard spelling for the client language, or is
  * the browser preference that matched a catalog. If no browser preference
  * matches, it is the first valid browser preference, or English if none is
- * valid. Callers use it with `messageLanguage` to choose a formatting locale.
- * `messageLanguage` keeps the catalog's spelling. The English fallback is
- * always `en`, so `availableLanguages` should include `en`.
+ * valid. `messageLanguage` keeps the catalog's spelling and is also used for
+ * formatting. The English fallback is always `en`, so `availableLanguages`
+ * should include `en`.
  */
 export function resolveMessageLanguage(
   clientLanguage: string | null | undefined,
@@ -97,26 +97,4 @@ export function resolveMessageLanguage(
     languagePreference: resolveLanguagePreference(undefined, preferences),
     messageLanguage: "en",
   };
-}
-
-/** Use the viewer's locale when it matches the selected message language. */
-export function resolveFormattingLocale(
-  languagePreference: string,
-  messageLanguage: string,
-): string {
-  let selectedLocale: Intl.Locale;
-  try {
-    selectedLocale = new Intl.Locale(messageLanguage);
-  } catch {
-    return "en";
-  }
-  try {
-    const preference = new Intl.Locale(languagePreference);
-    if (preference.language === selectedLocale.language) {
-      return preference.toString();
-    }
-  } catch {
-    // Use the selected message language for an invalid preference.
-  }
-  return selectedLocale.toString();
 }

@@ -30,7 +30,7 @@ describe("widget translation selection", () => {
           h(Example, {}),
         ),
       ),
-    ).toBe("<span>fr-CA: Intégrations</span>");
+    ).toBe("<span>fr: Intégrations</span>");
   });
 
   it("requires a catalog and locale to be supplied together", () => {
