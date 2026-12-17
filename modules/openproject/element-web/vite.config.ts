@@ -5,6 +5,13 @@ import externalGlobals from "rollup-plugin-external-globals";
 import cssInjectedByJsPlugin from "vite-plugin-css-injected-by-js";
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      "@matrix-hookshot/common/i18n/browser-catalogs": resolve(
+        "../../../packages/common/vite/i18n/catalogs.ts",
+      ),
+    },
+  },
   build: {
     lib: {
       entry: resolve("src/index.tsx"),
