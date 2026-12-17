@@ -44,11 +44,11 @@ describe("widget locale initialization", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it.each([
-    ["&clientLanguage=en-GB", "en"],
-    ["&clientLanguage=fr-ca", "en"],
-    ["", "en"],
-    ["&clientLanguage=$org.matrix.msc2873.client_language", "en"],
-    ["&clientLanguage=invalid_locale", "en"],
+    ["&clientLanguage=en-GB", "en-GB"],
+    ["&clientLanguage=fr-ca", "fr-CA"],
+    ["", "sv-SE"],
+    ["&clientLanguage=$org.matrix.msc2873.client_language", "sv-SE"],
+    ["&clientLanguage=invalid_locale", "sv-SE"],
   ])(
     "resolves the locale from a widget URL with %s",
     async (suffix, expected) => {
@@ -59,7 +59,7 @@ describe("widget locale initialization", () => {
           pathname: "/widgetapi/v1/static/",
         },
       });
-      vi.stubGlobal("navigator", { languages: ["en-US"], language: "en-US" });
+      vi.stubGlobal("navigator", { languages: ["sv-SE"], language: "sv-SE" });
       const app = new App();
       const setState = vi.spyOn(app, "setState");
 

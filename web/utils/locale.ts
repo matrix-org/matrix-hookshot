@@ -35,7 +35,7 @@ function findCatalog(
 }
 
 /**
- * Choose the message catalog and locale for a widget viewer.
+ * Choose the message catalog for a widget viewer.
  *
  * The widget runs in an iframe. Hookshot passes the host Matrix client's
  * `org.matrix.msc2873.client_language` value in the `clientLanguage` URL
@@ -51,9 +51,8 @@ function findCatalog(
  * `languagePreference` uses standard spelling for the client language, or is
  * the browser preference that matched a catalog. If no browser preference
  * matches, it is the first valid browser preference, or English if none is
- * valid. `messageLanguage` keeps the catalog's spelling and is also used for
- * formatting. The English fallback is always `en`, so `availableLanguages`
- * should include `en`.
+ * valid. `messageLanguage` keeps the catalog's spelling. The English fallback
+ * is always `en`, so `availableLanguages` should include `en`.
  */
 export function resolveMessageLanguage(
   clientLanguage: string | null | undefined,
