@@ -39,9 +39,8 @@ export function selectCatalog(
   );
 
   return {
-    languagePreference,
-    messageLanguage,
-    locale: messageLanguage,
     catalog: catalogs[messageLanguage],
+    catalogLocale: messageLanguage,
+    resolvedLocale: languagePreference,
   };
 }

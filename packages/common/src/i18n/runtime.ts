@@ -11,9 +11,9 @@ export interface MessageCatalog {
 /** Separator used for full message keys derived from nested catalog paths. */
 export const CATALOG_KEY_SEPARATOR = KEY_SEPARATOR;
 
-/** Access to localized messages and the locale used to format them. */
+/** Access to localized messages and the resolved locale. */
 export interface Translation<RichText> {
-  /** The locale used for formatting message values. */
+  /** The resolved locale for standalone dates and numbers. */
   readonly locale: string;
   /** Format a plain-text message with optional ICU values. */
   t(id: string, values?: Record<string, PrimitiveType>): string;
@@ -40,14 +40,21 @@ function flattenCatalog(
 
 /** Create a FormatJS translator with per-message English fallback. */
 export function createTranslator<RichText>(
-  catalog: MessageCatalog,
+  {
+    catalog,
+    catalogLocale,
+    resolvedLocale = catalogLocale,
+  }: {
+    catalog: MessageCatalog;
+    catalogLocale: string;
+    resolvedLocale?: string;
+  },
   english: MessageCatalog,
-  locale: string,
 ): Translation<RichText> {
   const messages = { ...flattenCatalog(english), ...flattenCatalog(catalog) };
   const intl = createIntl<RichText>(
     {
-      locale,
+      locale: catalogLocale,
       messages,
       fallbackOnEmptyString: false,
       onError: (error) => {
@@ -63,7 +70,7 @@ export function createTranslator<RichText>(
   };
 
   return {
-    locale,
+    locale: resolvedLocale,
     t(id, values) {
       requireMessage(id);
       const result = intl.formatMessage({ id }, values);

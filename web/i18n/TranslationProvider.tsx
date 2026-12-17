@@ -25,35 +25,30 @@ const TranslationContext = createContext<Translation | undefined>(undefined);
 /** Selects a catalog and supplies translations to child components. */
 export function TranslationProvider({
   catalog,
-  locale,
+  catalogLocale,
   clientLanguage,
   browserLanguages,
   children,
 }: {
   catalog?: MessageCatalog;
-  locale?: string;
+  catalogLocale?: string;
   clientLanguage?: string | null;
   browserLanguages?: readonly string[];
   children?: ComponentChildren;
 }) {
   const selected = useMemo(() => {
-    if (catalog !== undefined || locale !== undefined) {
-      if (catalog === undefined || locale === undefined) {
-        throw new Error("catalog and locale must be provided together");
+    if (catalog !== undefined || catalogLocale !== undefined) {
+      if (catalog === undefined || catalogLocale === undefined) {
+        throw new Error("catalog and catalogLocale must be provided together");
       }
-      return { catalog, locale };
+      return { catalog, catalogLocale };
     }
     return selectWebCatalog(clientLanguage, browserLanguages);
-  }, [catalog, locale, clientLanguage, browserLanguages]);
+  }, [catalog, catalogLocale, clientLanguage, browserLanguages]);
 
-  const translation = useMemo<Translation>(
-    () =>
-      createTranslator<ComponentChildren>(
-        selected.catalog,
-        english,
-        selected.locale,
-      ),
-    [selected.catalog, selected.locale],
+  const translation = useMemo(
+    () => createTranslator<ComponentChildren>(selected, english),
+    [selected],
   );
 
   return (

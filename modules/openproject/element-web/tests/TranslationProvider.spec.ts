@@ -11,31 +11,47 @@ vi.mock(
   () => import("../../../../web/tests/fixtures/browser-catalogs"),
 );
 
-function Example() {
-  const translation = useTranslation();
-  return React.createElement(
-    "span",
-    null,
-    `${translation.locale}: ${translation.t("common|widget|config|integrations")} / ${translation.t("common|widget|config|browse_integrations")}`,
-  );
+function ResolvedLocale() {
+  return useTranslation().locale;
 }
 
 describe("module translation provider", () => {
-  it("uses the selected catalog locale and falls back to English for missing messages", () => {
+  it("exposes the full client locale", () => {
     expect(
       renderToStaticMarkup(
         React.createElement(
           TranslationProvider,
           { clientLanguage: "fr-CA" },
-          React.createElement(Example),
+          React.createElement(ResolvedLocale),
         ),
       ),
-    ).toBe("<span>fr: Intégrations / Browse integrations</span>");
+    ).toBe("fr-CA");
+  });
+
+  it("uses English for a missing message in the French catalog", () => {
+    function Messages() {
+      const { t } = useTranslation();
+      return React.createElement(
+        "span",
+        null,
+        `${t("common|widget|config|integrations")} / ${t("common|widget|config|browse_integrations")}`,
+      );
+    }
+
+    expect(
+      renderToStaticMarkup(
+        React.createElement(
+          TranslationProvider,
+          { clientLanguage: "fr-CA" },
+          React.createElement(Messages),
+        ),
+      ),
+    ).toBe("<span>Intégrations / Browse integrations</span>");
   });
 
   it("reports a missing provider", () => {
-    expect(() => renderToStaticMarkup(React.createElement(Example))).toThrow(
-      "TranslationProvider is missing",
-    );
+    expect(() =>
+      renderToStaticMarkup(React.createElement(ResolvedLocale)),
+    ).toThrow("TranslationProvider is missing");
   });
 });

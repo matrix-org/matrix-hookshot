@@ -53,11 +53,9 @@ function findCatalog(
  * Both sources use the shared language helper to get catalog candidates.
  * A two-part tag like `fr-CA` can fall back to its base language (`fr`).
  *
- * `languagePreference` uses standard spelling for the client language, or is
- * the browser preference that matched a catalog. If no browser preference
- * matches, it is the first valid browser preference, or English if none is
- * valid. `messageLanguage` keeps the catalog's spelling. The English fallback
- * is always `en`, so `availableLanguages` should include `en`.
+ * `languagePreference` is the canonical client language, the browser
+ * preference that matched a catalog, or `en`. `messageLanguage` keeps the
+ * catalog's spelling. `availableLanguages` should include `en`.
  */
 export function resolveMessageLanguage(
   clientLanguage: string | null | undefined,
@@ -81,7 +79,7 @@ export function resolveMessageLanguage(
     }
   }
   return {
-    languagePreference: preferences[0] ?? "en",
+    languagePreference: clientPreference ?? "en",
     messageLanguage: "en",
   };
 }

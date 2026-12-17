@@ -19,7 +19,7 @@ describe("room configuration translations", () => {
     const output = render(
       h(
         TranslationProvider,
-        { catalog: french, locale: "fr" },
+        { catalog: french, catalogLocale: "fr" },
         h(RoomConfigView, {
           supportedServices: { feeds: true },
           embedType: EmbedType.IntegrationManager,
@@ -36,7 +36,7 @@ describe("room configuration translations", () => {
     const output = render(
       h(
         TranslationProvider,
-        { catalog: french, locale: "fr" },
+        { catalog: french, catalogLocale: "fr" },
         h(RoomConfigView, {
           supportedServices: { feeds: true },
           serviceScope: "feeds",
@@ -45,6 +45,6 @@ describe("room configuration translations", () => {
         }),
       ),
     );
-    expect(output).toContain("loading");
+    expect(output).toContain(">loading</div>");
   });
 });

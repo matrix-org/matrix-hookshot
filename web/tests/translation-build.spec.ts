@@ -24,15 +24,13 @@ describe("widget translation build", () => {
     );
 
     expect(bundle.selectBrowserCatalog("en", [])).toMatchObject({
-      messageLanguage: "en",
-      locale: "en",
       catalog: {
         common: { widget: { config: { integrations: "Integrations" } } },
       },
     });
   }, 30000);
 
-  it("bundles the provider and selects catalogs from viewer languages", async () => {
+  it("bundles the provider with a French catalog for a Canadian French locale", async () => {
     await build({
       configFile: "web/tests/fixtures/vite.config.mjs",
       logLevel: "silent",
@@ -44,9 +42,8 @@ describe("widget translation build", () => {
     );
     expect(bundle.TranslationProvider).toBeTypeOf("function");
     expect(bundle.selectWebCatalog("fr-CA", ["en"])).toMatchObject({
-      languagePreference: "fr-CA",
-      messageLanguage: "fr",
-      locale: "fr",
+      catalogLocale: "fr",
+      resolvedLocale: "fr-CA",
       catalog: {
         common: { widget: { config: { integrations: "Intégrations" } } },
       },

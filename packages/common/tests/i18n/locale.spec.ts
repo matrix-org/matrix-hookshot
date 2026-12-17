@@ -67,16 +67,14 @@ describe("message language selection", () => {
   ])(
     "falls back to English for $preference from either source",
     ({ preference, catalogs }) => {
-      const expected = {
+      expect(resolveMessageLanguage(preference, [], catalogs)).toEqual({
         languagePreference: preference,
         messageLanguage: "en",
-      };
-      expect(resolveMessageLanguage(preference, [], catalogs)).toEqual(
-        expected,
-      );
-      expect(resolveMessageLanguage(null, [preference], catalogs)).toEqual(
-        expected,
-      );
+      });
+      expect(resolveMessageLanguage(null, [preference], catalogs)).toEqual({
+        languagePreference: "en",
+        messageLanguage: "en",
+      });
     },
   );
 
@@ -114,7 +112,7 @@ describe("message language selection", () => {
     expect(
       resolveMessageLanguage(null, ["fr-CA-u-nu-latn"], ["en", "fr"]),
     ).toEqual({
-      languagePreference: "fr-CA-u-nu-latn",
+      languagePreference: "en",
       messageLanguage: "en",
     });
   });
@@ -122,10 +120,10 @@ describe("message language selection", () => {
   it("does not choose a sibling regional browser catalog", () => {
     expect(
       resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh-Hant-HK"]),
-    ).toEqual({ languagePreference: "zh-Hant-TW", messageLanguage: "en" });
+    ).toEqual({ languagePreference: "en", messageLanguage: "en" });
   });
 
-  it("falls back to English when no browser language matches", () => {
+  it("uses English for the catalog and locale when no browser language matches", () => {
     expect(
       resolveMessageLanguage(
         "$org.matrix.msc2873.client_language",
@@ -133,7 +131,7 @@ describe("message language selection", () => {
         ["en", "en-GB"],
       ),
     ).toEqual({
-      languagePreference: "sv-SE",
+      languagePreference: "en",
       messageLanguage: "en",
     });
   });
