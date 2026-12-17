@@ -21,11 +21,13 @@ and is loaded from:
 
 ## Build and deployment
 
-Build the application and module together:
+Build the application and module together from the repository root:
 
 ```sh
-pnpm build
+pnpm build:dev
 ```
+
+For production, run `pnpm build`. See the [development setup guide](../../../docs/dev/setup.md) for more build options.
 
 The module artifact will be published at:
 

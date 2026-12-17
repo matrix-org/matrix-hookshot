@@ -1,0 +1,11 @@
+{
+  "common": {
+    "widget": {
+      "config": {
+        "browse_integrations": "Bläddra bland integrationer",
+        "integrations": "Integrationer",
+        "loading": "laddar"
+      }
+    }
+  }
+}

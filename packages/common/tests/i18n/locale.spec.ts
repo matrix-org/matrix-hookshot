@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import {
+  resolveLanguagePreference,
+  resolveMessageLanguage,
+} from "../../src/i18n/locale.js";
+
+describe("locale resolution", () => {
+  it("prefers and canonicalizes the client language", () => {
+    expect(resolveLanguagePreference("fr-ca", ["de-DE"])).toBe("fr-CA");
+  });
+
+  it("uses valid client locales independently of message catalogs", () => {
+    expect(resolveLanguagePreference("ja-JP", ["en"])).toBe("ja-JP");
+  });
+
+  it("uses the first valid browser preference when the client value is invalid", () => {
+    expect(
+      resolveLanguagePreference("en_US", ["not_a_locale", "sv-se", "de-DE"]),
+    ).toBe("sv-SE");
+  });
+
+  it("treats an unsubstituted placeholder as unavailable", () => {
+    expect(
+      resolveLanguagePreference("$org.matrix.msc2873.client_language", [
+        "fr-FR",
+      ]),
+    ).toBe("fr-FR");
+  });
+
+  it("uses browser preferences when the client value is missing", () => {
+    expect(resolveLanguagePreference(null, ["de-DE"])).toBe("de-DE");
+    expect(resolveLanguagePreference("", ["de-DE"])).toBe("de-DE");
+  });
+
+  it("falls back to English when no valid locale is available", () => {
+    expect(resolveLanguagePreference()).toBe("en");
+    expect(resolveLanguagePreference("en_US", ["not_a_locale", ""])).toBe("en");
+  });
+});
+
+describe("message language selection", () => {
+  it("uses the client's generic catalog before a browser catalog", () => {
+    expect(
+      resolveMessageLanguage("fr-CA", ["en-GB"], ["en", "en-GB", "fr"]),
+    ).toEqual({ languagePreference: "fr-CA", messageLanguage: "fr" });
+  });
+
+  it("uses English when the client's only matching language has a different region", () => {
+    expect(
+      resolveMessageLanguage("fr-CA", ["de"], ["en", "de", "fr-FR"]),
+    ).toEqual({
+      languagePreference: "fr-CA",
+      messageLanguage: "en",
+    });
+  });
+
+  it("selects an exact catalog case-insensitively", () => {
+    expect(resolveMessageLanguage("fr-ca", [], ["en", "fr", "fr-CA"])).toEqual({
+      languagePreference: "fr-CA",
+      messageLanguage: "fr-CA",
+    });
+  });
+
+  it.each([
+    { preference: "zh-TW", catalogs: ["en", "zh-Hans", "zh-Hant"] },
+    { preference: "zh-Hant-TW", catalogs: ["en", "zh", "zh-Hant"] },
+  ])(
+    "falls back to English for $preference from either source",
+    ({ preference, catalogs }) => {
+      expect(resolveMessageLanguage(preference, [], catalogs)).toEqual({
+        languagePreference: preference,
+        messageLanguage: "en",
+      });
+      expect(resolveMessageLanguage(null, [preference], catalogs)).toEqual({
+        languagePreference: "en",
+        messageLanguage: "en",
+      });
+    },
+  );
+
+  it("tries browser languages in order and accepts a generic catalog", () => {
+    expect(
+      resolveMessageLanguage(
+        null,
+        ["de-DE", "fr-CA", "en-GB"],
+        ["en", "fr", "en-GB"],
+      ),
+    ).toEqual({
+      languagePreference: "fr-CA",
+      messageLanguage: "fr",
+    });
+  });
+
+  it("uses the language fallback for two-part script tags", () => {
+    expect(resolveMessageLanguage("zh-Hant", [], ["en", "zh"])).toEqual({
+      languagePreference: "zh-Hant",
+      messageLanguage: "zh",
+    });
+    expect(resolveMessageLanguage(null, ["zh-Hant"], ["en", "zh"])).toEqual({
+      languagePreference: "zh-Hant",
+      messageLanguage: "zh",
+    });
+  });
+
+  it("requires exact catalogs for longer script and extension tags", () => {
+    expect(
+      resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh-Hant-TW"]),
+    ).toEqual({
+      languagePreference: "zh-Hant-TW",
+      messageLanguage: "zh-Hant-TW",
+    });
+    expect(
+      resolveMessageLanguage(null, ["fr-CA-u-nu-latn"], ["en", "fr"]),
+    ).toEqual({
+      languagePreference: "en",
+      messageLanguage: "en",
+    });
+  });
+
+  it("does not choose a sibling regional browser catalog", () => {
+    expect(
+      resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh-Hant-HK"]),
+    ).toEqual({ languagePreference: "en", messageLanguage: "en" });
+  });
+
+  it("uses English for the catalog and locale when no browser language matches", () => {
+    expect(
+      resolveMessageLanguage(
+        "$org.matrix.msc2873.client_language",
+        ["sv-SE"],
+        ["en", "en-GB"],
+      ),
+    ).toEqual({
+      languagePreference: "en",
+      messageLanguage: "en",
+    });
+  });
+});

@@ -1,0 +1,10 @@
+{
+  "common": {
+    "widget": {
+      "config": {
+        "integrations": "Integrations",
+        "browse_integrations": "Browse integrations"
+      }
+    }
+  }
+}
