@@ -19,7 +19,7 @@ import {
 } from "../jira";
 import { JiraProject, JiraVersion } from "../jira/Types";
 import { botCommand, BotCommands, compileBotCommands } from "../BotCommands";
-import { MatrixMessageContent } from "../MatrixEvent";
+import { MatrixEvent, MatrixMessageContent } from "../MatrixEvent";
 import { CommandConnection } from "./CommandConnection";
 import { UserTokenStore } from "../tokens/UserTokenStore";
 import { CommandError, NotLoggedInError } from "../Errors";
@@ -213,6 +213,8 @@ export class JiraProjectConnection
       userId,
       validData.url,
     );
+    // The project id routes version events, so it must come from Jira rather than the caller.
+    validData.id = project.id;
     const connection = new JiraProjectConnection(
       roomId,
       as,
@@ -222,16 +224,6 @@ export class JiraProjectConnection
       tokenStore,
       config.messaging,
     );
-    // Fetch the project's id now, to support events that identify projects by id instead of url
-    if (
-      connection.state.id !== undefined &&
-      connection.state.id !== project.id
-    ) {
-      log.warn(
-        `Updating ID of project ${connection.projectKey} from ${connection.state.id} to ${project.id}`,
-      );
-      connection.state.id = project.id;
-    }
     await new JiraGrantChecker(as, tokenStore).grantConnection(roomId, {
       url: validData.url,
     });
@@ -247,15 +239,42 @@ export class JiraProjectConnection
     return { connection };
   }
 
-  static createConnectionForState(
+  /**
+   * Look up the id of the project at `url`, using `userId`'s Jira credentials.
+   * @returns The project id, or undefined if it could not be determined.
+   */
+  private static async lookupProjectId(
+    tokenStore: UserTokenStore,
+    userId: string,
+    url: string,
+  ): Promise<string | undefined> {
+    try {
+      return (await this.assertUserHasAccessToProject(tokenStore, userId, url))
+        .id;
+    } catch (ex) {
+      log.warn(`Could not look up project id for ${url} via ${userId}`, ex);
+      return undefined;
+    }
+  }
+
+  static async createConnectionForState(
     roomId: string,
     state: StateEvent<Record<string, unknown>>,
-    { config, as, intent, tokenStore }: InstantiateConnectionOpts,
+    { config, as, intent, tokenStore, isStatic }: InstantiateConnectionOpts,
   ) {
     if (!config.jira) {
       throw Error("JIRA is not configured");
     }
     const connectionConfig = JiraProjectConnection.validateState(state.content);
+    if (!isStatic && !as.isNamespacedUser(state.sender)) {
+      // The project id routes version events but is not covered by the grant, so an id
+      // written by anyone other than the bridge cannot be trusted. Look it up instead.
+      connectionConfig.id = await JiraProjectConnection.lookupProjectId(
+        tokenStore,
+        state.sender,
+        connectionConfig.url,
+      );
+    }
     return new JiraProjectConnection(
       roomId,
       as,
@@ -304,9 +323,7 @@ export class JiraProjectConnection
   }
 
   public interestedInProject(project: JiraProject) {
-    if (this.projectId === project.id) {
-      return true;
-    }
+    // Match on the (granted) URL only. The project id is not covered by the grant.
     if (this.instanceOrigin) {
       const url = new URL(project.self);
       return (
@@ -318,7 +335,18 @@ export class JiraProjectConnection
   }
 
   public interestedInVersion(version: JiraVersion) {
-    return this.projectId === version.projectId.toString();
+    if (
+      !this.instanceOrigin ||
+      this.projectId !== version.projectId.toString()
+    ) {
+      return false;
+    }
+    // Project ids are only unique within a Jira instance.
+    try {
+      return new URL(version.self).host === this.instanceOrigin;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -380,6 +408,27 @@ export class JiraProjectConnection
       },
       sender,
     );
+  }
+
+  public async onStateUpdate(stateEv: MatrixEvent<unknown>) {
+    // Check the grant against the *new* state, as the update may change the project.
+    const newState = JiraProjectConnection.validateState(stateEv.content);
+    await this.grantChecker.assertConnectionGranted(
+      this.roomId,
+      { url: newState.url },
+      stateEv.sender,
+    );
+    if (!this.as.isNamespacedUser(stateEv.sender)) {
+      // Don't trust a project id from the sender (see createConnectionForState).
+      newState.id =
+        (await JiraProjectConnection.lookupProjectId(
+          this.tokenStore,
+          stateEv.sender,
+          newState.url,
+        )) ?? (newState.url === this.state.url ? this.state.id : undefined);
+    }
+    this.state = newState;
+    this.projectUrl = new URL(newState.url);
   }
 
   public async onJiraIssueCreated(data: JiraIssueEvent) {
@@ -741,9 +790,20 @@ export class JiraProjectConnection
     // Apply previous state to the current config, as provisioners might not return "unknown" keys.
     config = { ...this.state, ...config };
     const validatedConfig = JiraProjectConnection.validateState(config);
-    if (!validatedConfig.id) {
-      await this.updateProjectId(validatedConfig, userId);
+    if (validatedConfig.url !== this.state.url) {
+      throw new ApiError(
+        "Project URL cannot be changed. Create a new connection instead.",
+        ErrCode.UnsupportedOperation,
+      );
     }
+    // The project id can't be set by the caller, as it is not covered by the grant.
+    validatedConfig.id =
+      this.state.id ??
+      (await JiraProjectConnection.lookupProjectId(
+        this.tokenStore,
+        userId,
+        validatedConfig.url,
+      ));
     await this.intent.underlyingClient.sendStateEvent(
       this.roomId,
       JiraProjectConnection.CanonicalEventType,
@@ -751,32 +811,6 @@ export class JiraProjectConnection
       validatedConfig,
     );
     this.state = validatedConfig;
-  }
-
-  private async updateProjectId(
-    validatedConfig: JiraProjectConnectionState,
-    userIdForAuth: string,
-  ) {
-    const jiraClient = await this.tokenStore.getJiraForUser(userIdForAuth);
-    if (!jiraClient) {
-      log.warn(
-        `Cannot update JIRA project ID via user ${userIdForAuth} who is not authenticted with JIRA`,
-      );
-      return;
-    }
-    const url = new URL(validatedConfig.url);
-    const jiraResourceClient = await jiraClient.getClientForUrl(url);
-    if (!jiraResourceClient) {
-      log.warn(
-        `Cannot update JIRA project ID via user ${userIdForAuth} who is not authenticated with this JIRA instance`,
-      );
-      return;
-    }
-    const projectKey = JiraProjectConnection.getProjectKeyForUrl(url);
-    if (projectKey) {
-      const project = await jiraResourceClient.getProject(projectKey);
-      validatedConfig.id = project.id;
-    }
   }
 }
 
