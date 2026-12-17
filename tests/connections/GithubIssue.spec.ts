@@ -1,4 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { StateEvent } from "matrix-bot-sdk";
+import { DefaultConfig } from "../../src/config/Defaults";
+import { GrantRejectedError } from "../../src/grants/GrantCheck";
+import { InstantiateConnectionOpts } from "../../src/Connections/IConnection";
 import { GitHubIssueConnection } from "../../src/Connections/GithubIssue";
 import { AppserviceMock } from "../utils/AppserviceMock";
 
@@ -52,6 +56,63 @@ describe("GitHubIssueConnection", () => {
       expect(state.content.org).toBe("Acme-Org");
       expect(state.content.repo).toBe("WebShop");
       expect(state.content.issues).toEqual(["42"]);
+    });
+  });
+
+  describe("createConnectionForState", () => {
+    function createInstantiateOpts() {
+      const getIssue = vi.fn(async () => ({
+        data: { ...ISSUE, body: null, comments: 0 },
+      }));
+      const getOctokitForRepo = vi.fn(() => ({ issues: { get: getIssue } }));
+      const as = AppserviceMock.create();
+      const opts = {
+        as,
+        intent: as.botIntent,
+        config: DefaultConfig,
+        tokenStore: {},
+        github: { getOctokitForRepo },
+      } as unknown as InstantiateConnectionOpts;
+      return { opts, getIssue, getOctokitForRepo };
+    }
+
+    function issueStateEvent(sender: string) {
+      return new StateEvent({
+        type: GitHubIssueConnection.CanonicalEventType,
+        state_key: ISSUE.url,
+        sender,
+        event_id: "$state",
+        origin_server_ts: 0,
+        content: {
+          org: "other-org",
+          repo: "other-repo",
+          issues: ["42"],
+          comments_processed: 0,
+          state: "open",
+        },
+      });
+    }
+
+    it("checks the grant before reading the issue", async () => {
+      const { opts, getOctokitForRepo } = createInstantiateOpts();
+      await expect(
+        GitHubIssueConnection.createConnectionForState(
+          "!room:example.com",
+          issueStateEvent("@bob:example.com"),
+          opts,
+        ),
+      ).rejects.toBeInstanceOf(GrantRejectedError);
+      expect(getOctokitForRepo).not.toHaveBeenCalled();
+    });
+
+    it("will sync the issue for state created by the bridge", async () => {
+      const { opts, getIssue } = createInstantiateOpts();
+      await GitHubIssueConnection.createConnectionForState(
+        "!room:example.com",
+        issueStateEvent("@hookshot_bot:example.com"),
+        opts,
+      );
+      expect(getIssue).toHaveBeenCalled();
     });
   });
 });
