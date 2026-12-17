@@ -1,5 +1,5 @@
 import { Appservice } from "matrix-bot-sdk";
-import { JiraProjectConnection } from "../Connections";
+import { OpenProjectConnection } from "../Connections/OpenProjectConnection";
 import { GrantChecker } from "../grants/GrantCheck";
 import { UserTokenStore } from "../tokens/UserTokenStore";
 
@@ -29,7 +29,7 @@ export class OpenProjectGrantChecker extends GrantChecker<OpenProjectGrantConnec
       return true;
     }
     try {
-      await JiraProjectConnection.assertUserHasAccessToProject(
+      await OpenProjectConnection.assertUserHasAccessToProject(
         this.tokenStore,
         sender,
         connectionId.url,
