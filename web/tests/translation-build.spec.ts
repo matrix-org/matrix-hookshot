@@ -100,9 +100,7 @@ describe("widget translation build", () => {
           common: { widget: { config: { integrations: "Integrations" } } },
         },
       });
-      expect(bundle.selectBrowserCatalog("zz-ZZ", []).catalogLocale).toBe(
-        "en",
-      );
+      expect(bundle.selectBrowserCatalog("zz-ZZ", []).catalogLocale).toBe("en");
       expect(await readFile(bundlePath, "utf8")).not.toContain(
         "Draft only: integrations",
       );
