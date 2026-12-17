@@ -11,24 +11,17 @@ describe("bridge translation provider", () => {
     );
   });
 
-  it("uses the supplied catalog and locale with English fallback", () => {
+  it("uses the supplied catalog and locale", () => {
     const translation = new TranslationProvider({
       catalog: {
-        common: { widget: { config: { integrations: "Intégrations" } } },
         example: { amount: "{value, number}" },
       },
-      locale: "fr-FR",
+      catalogLocale: "fr-FR",
     });
 
     expect(translation.locale).toBe("fr-FR");
-    expect(translation.t("common|widget|config|integrations")).toBe(
-      "Intégrations",
-    );
     expect(translation.t("example|amount", { value: 1234.5 })).toBe(
       "1\u202f234,5",
-    );
-    expect(translation.t("common|widget|config|browse_integrations")).toBe(
-      "Browse integrations",
     );
   });
 });

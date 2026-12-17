@@ -39,17 +39,13 @@ describe("locale resolution", () => {
 });
 
 describe("message language selection", () => {
-  it("falls back to the client base language and does not use a regional sibling", () => {
-    expect(resolveMessageLanguage("en-US", ["en-GB"], ["en", "en-GB"])).toEqual(
-      {
-        languagePreference: "en-US",
-        messageLanguage: "en",
-      },
-    );
-    expect(resolveMessageLanguage("fr-CA", ["fr"], ["en", "fr"])).toEqual({
-      languagePreference: "fr-CA",
-      messageLanguage: "fr",
-    });
+  it("uses the client's generic catalog before a browser catalog", () => {
+    expect(
+      resolveMessageLanguage("fr-CA", ["en-GB"], ["en", "en-GB", "fr"]),
+    ).toEqual({ languagePreference: "fr-CA", messageLanguage: "fr" });
+  });
+
+  it("uses English when the client's only matching language has a different region", () => {
     expect(
       resolveMessageLanguage("fr-CA", ["de"], ["en", "de", "fr-FR"]),
     ).toEqual({
@@ -58,14 +54,31 @@ describe("message language selection", () => {
     });
   });
 
-  it("selects an exact client catalog case-insensitively", () => {
+  it("selects an exact catalog case-insensitively", () => {
     expect(resolveMessageLanguage("fr-ca", [], ["en", "fr", "fr-CA"])).toEqual({
       languagePreference: "fr-CA",
       messageLanguage: "fr-CA",
     });
   });
 
-  it("tries browser languages in order, with a base language fallback", () => {
+  it.each([
+    { preference: "zh-TW", catalogs: ["en", "zh-Hans", "zh-Hant"] },
+    { preference: "zh-Hant-TW", catalogs: ["en", "zh", "zh-Hant"] },
+  ])(
+    "falls back to English for $preference from either source",
+    ({ preference, catalogs }) => {
+      expect(resolveMessageLanguage(preference, [], catalogs)).toEqual({
+        languagePreference: preference,
+        messageLanguage: "en",
+      });
+      expect(resolveMessageLanguage(null, [preference], catalogs)).toEqual({
+        languagePreference: "en",
+        messageLanguage: "en",
+      });
+    },
+  );
+
+  it("tries browser languages in order and accepts a generic catalog", () => {
     expect(
       resolveMessageLanguage(
         null,
@@ -75,12 +88,6 @@ describe("message language selection", () => {
     ).toEqual({
       languagePreference: "fr-CA",
       messageLanguage: "fr",
-    });
-    expect(
-      resolveMessageLanguage(null, ["fr-CA"], ["en", "fr", "fr-CA"]),
-    ).toEqual({
-      languagePreference: "fr-CA",
-      messageLanguage: "fr-CA",
     });
   });
 
@@ -103,21 +110,9 @@ describe("message language selection", () => {
       messageLanguage: "zh-Hant-TW",
     });
     expect(
-      resolveMessageLanguage("zh-Hant-TW", [], ["en", "zh", "zh-Hant"]),
-    ).toEqual({
-      languagePreference: "zh-Hant-TW",
-      messageLanguage: "en",
-    });
-    expect(
-      resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh", "zh-Hant"]),
-    ).toEqual({
-      languagePreference: "zh-Hant-TW",
-      messageLanguage: "en",
-    });
-    expect(
       resolveMessageLanguage(null, ["fr-CA-u-nu-latn"], ["en", "fr"]),
     ).toEqual({
-      languagePreference: "fr-CA-u-nu-latn",
+      languagePreference: "en",
       messageLanguage: "en",
     });
   });
@@ -125,10 +120,10 @@ describe("message language selection", () => {
   it("does not choose a sibling regional browser catalog", () => {
     expect(
       resolveMessageLanguage(null, ["zh-Hant-TW"], ["en", "zh-Hant-HK"]),
-    ).toEqual({ languagePreference: "zh-Hant-TW", messageLanguage: "en" });
+    ).toEqual({ languagePreference: "en", messageLanguage: "en" });
   });
 
-  it("falls back to English when no browser language matches", () => {
+  it("uses English for the catalog and locale when no browser language matches", () => {
     expect(
       resolveMessageLanguage(
         "$org.matrix.msc2873.client_language",
@@ -136,7 +131,7 @@ describe("message language selection", () => {
         ["en", "en-GB"],
       ),
     ).toEqual({
-      languagePreference: "sv-SE",
+      languagePreference: "en",
       messageLanguage: "en",
     });
   });

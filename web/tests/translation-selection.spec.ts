@@ -12,14 +12,9 @@ vi.mock(
 );
 
 describe("widget translation selection", () => {
-  it("uses the client language before browser preferences", () => {
-    function Example() {
-      const translation = useTranslation();
-      return h(
-        "span",
-        {},
-        `${translation.locale}: ${translation.t("common|widget|config|integrations")}`,
-      );
+  it("selects the client language's catalog before browser preferences", () => {
+    function CatalogMessage() {
+      return useTranslation().t("common|widget|config|integrations");
     }
 
     expect(
@@ -27,18 +22,18 @@ describe("widget translation selection", () => {
         h(
           TranslationProvider,
           { clientLanguage: "fr-CA", browserLanguages: ["en"] },
-          h(Example, {}),
+          h(CatalogMessage, {}),
         ),
       ),
-    ).toBe("<span>fr: Intégrations</span>");
+    ).toBe("Intégrations");
   });
 
-  it("requires a catalog and locale to be supplied together", () => {
+  it("requires a catalog and catalog locale to be supplied together", () => {
     expect(() => render(h(TranslationProvider, { catalog: {} }))).toThrow(
-      "catalog and locale must be provided together",
+      "catalog and catalogLocale must be provided together",
     );
-    expect(() => render(h(TranslationProvider, { locale: "en" }))).toThrow(
-      "catalog and locale must be provided together",
-    );
+    expect(() =>
+      render(h(TranslationProvider, { catalogLocale: "en" })),
+    ).toThrow("catalog and catalogLocale must be provided together");
   });
 });

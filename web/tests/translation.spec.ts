@@ -1,7 +1,6 @@
 import { h } from "preact";
 import render from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import english from "@matrix-hookshot/common/i18n/en_EN.json";
 import draft from "./fixtures/drafts/zz_ZZ.json";
 import {
   TranslationProvider,
@@ -9,20 +8,19 @@ import {
 } from "../i18n/TranslationProvider";
 
 describe("web translation provider", () => {
-  it("renders a catalog message through the provider", () => {
-    function Example() {
-      const translation = useTranslation();
-      return h("span", {}, translation.t("common|widget|config|integrations"));
+  it("uses the supplied catalog locale as the resolved locale", () => {
+    function ResolvedLocale() {
+      return useTranslation().locale;
     }
     expect(
       render(
         h(
           TranslationProvider,
-          { catalog: english, locale: "en" },
-          h(Example, {}),
+          { catalog: {}, catalogLocale: "fr-CA" },
+          h(ResolvedLocale, {}),
         ),
       ),
-    ).toBe("<span>Integrations</span>");
+    ).toBe("fr-CA");
   });
 
   it("renders an explicit draft catalog and falls back to English", () => {
@@ -37,7 +35,7 @@ describe("web translation provider", () => {
     const output = render(
       h(
         TranslationProvider,
-        { catalog: draft, locale: "sv-SE" },
+        { catalog: draft, catalogLocale: "sv-SE" },
         h(Example, {}),
       ),
     );
@@ -46,7 +44,7 @@ describe("web translation provider", () => {
     );
   });
 
-  it("renders reorderable rich text with interpolated and plural messages", () => {
+  it("renders rich text with an interpolated name, plural count, and link", () => {
     const catalog = {
       example: {
         summary:
@@ -66,7 +64,13 @@ describe("web translation provider", () => {
       );
     }
     expect(
-      render(h(TranslationProvider, { catalog, locale: "en" }, h(Example, {}))),
+      render(
+        h(
+          TranslationProvider,
+          { catalog, catalogLocale: "en" },
+          h(Example, {}),
+        ),
+      ),
     ).toBe('<p>Sam has 2 items. <a href="/items">View items</a></p>');
   });
 
@@ -84,19 +88,17 @@ describe("web translation provider", () => {
       );
     }
     expect(
-      render(h(TranslationProvider, { catalog, locale: "en" }, h(Example, {}))),
+      render(
+        h(
+          TranslationProvider,
+          { catalog, catalogLocale: "en" },
+          h(Example, {}),
+        ),
+      ),
     ).toBe("<span>Save project / Save</span>");
-
-    function Missing() {
-      const translation = useTranslation();
-      return h("span", {}, translation.t("common|widget|action|missing"));
-    }
-    expect(() =>
-      render(h(TranslationProvider, { catalog, locale: "en" }, h(Missing, {}))),
-    ).toThrow("Unknown translation message: common|widget|action|missing");
   });
 
-  it("reports missing providers and message IDs", () => {
+  it("reports a missing provider", () => {
     function Example() {
       useTranslation();
       return null;

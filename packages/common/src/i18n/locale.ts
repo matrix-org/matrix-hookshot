@@ -47,22 +47,15 @@ function findCatalog(
  * module receives it from the host API. `availableLanguages` lists the
  * bundled message catalogs.
  *
- * Resolution rules:
- * - A valid client language wins. Try its normalized catalog candidates from
- *   the shared language helper. Two-part tags can fall back to their language
- *   key; longer tags require an exact catalog. If none exists, use English
- *   without checking the browser.
- * - If the client value is missing or invalid, check browser preferences in
- *   order and try the same candidates for each preference.
- * - If no preference matches, use English. Never choose a different regional
- *   catalog as a sibling.
+ * A valid client language is the only preference tried. If it is missing or
+ * invalid, try browser preferences in order. Use English if none matches.
  *
- * `languagePreference` uses standard spelling for the client language, or is
- * the browser preference that matched a catalog. If no browser preference
- * matches, it is the first valid browser preference, or English if none is
- * valid. `messageLanguage` keeps the catalog's spelling and is also used for
- * formatting. The English fallback is always `en`, so `availableLanguages`
- * should include `en`.
+ * Both sources use the shared language helper to get catalog candidates.
+ * A two-part tag like `fr-CA` can fall back to its base language (`fr`).
+ *
+ * `languagePreference` is the canonical client language, the browser
+ * preference that matched a catalog, or `en`. `messageLanguage` keeps the
+ * catalog's spelling. `availableLanguages` should include `en`.
  */
 export function resolveMessageLanguage(
   clientLanguage: string | null | undefined,
@@ -72,19 +65,13 @@ export function resolveMessageLanguage(
   const available = new Map(
     availableLanguages.map((language) => [language.toLowerCase(), language]),
   );
-  const clientPreference = normalizeLanguage(clientLanguage);
-  if (clientPreference) {
-    // An explicit client language wins, even when its catalog is unavailable.
-    return {
-      languagePreference: clientPreference,
-      messageLanguage: findCatalog(clientPreference, available) ?? "en",
-    };
-  }
 
-  // Without a usable client language, try the browser preferences in order.
-  const preferences = browserLanguages
-    .map(normalizeLanguage)
-    .filter((value) => value !== undefined);
+  const clientPreference = normalizeLanguage(clientLanguage);
+  const preferences = clientPreference
+    ? [clientPreference]
+    : browserLanguages
+        .map(normalizeLanguage)
+        .filter((tag) => tag !== undefined);
   for (const preference of preferences) {
     const messageLanguage = findCatalog(preference, available);
     if (messageLanguage) {
@@ -92,7 +79,7 @@ export function resolveMessageLanguage(
     }
   }
   return {
-    languagePreference: resolveLanguagePreference(undefined, preferences),
+    languagePreference: clientPreference ?? "en",
     messageLanguage: "en",
   };
 }

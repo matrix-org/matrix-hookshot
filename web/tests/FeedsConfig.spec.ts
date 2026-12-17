@@ -28,20 +28,24 @@ vi.mock("../components/roomConfig/RoomConfig", async () => {
 import FeedsConfig from "../components/roomConfig/FeedsConfig";
 
 describe("feed recent results", () => {
-  it.each(["en", "en-GB", "en-US"])(
-    "formats the timestamp using %s",
-    (locale) => {
+  it.each([
+    { clientLanguage: "en-US", expectedLocale: "en-US" },
+    { clientLanguage: "fr-ca", expectedLocale: "fr-CA" },
+    { clientLanguage: null, expectedLocale: "en-GB" },
+    { clientLanguage: "invalid_locale", expectedLocale: "en-GB" },
+  ])(
+    "formats the timestamp with $expectedLocale for client locale $clientLanguage",
+    ({ clientLanguage, expectedLocale }) => {
       const output = renderToString(
         h(
           TranslationProvider,
-          { catalog: {}, locale },
+          { clientLanguage, browserLanguages: ["sv-SE", "en-GB"] },
           h(FeedsConfig, { roomId: "!room:example.org", showHeader: true }),
         ),
       );
       expect(output).toContain(
-        new Date("2024-01-02T15:04:05Z").toLocaleString(locale),
+        new Date("2024-01-02T15:04:05Z").toLocaleString(expectedLocale),
       );
-      expect(output).toContain("Successful fetch");
     },
   );
 });

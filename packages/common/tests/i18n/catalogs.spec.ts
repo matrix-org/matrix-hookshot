@@ -39,13 +39,18 @@ describe("catalog selection", () => {
     }
   });
 
-  it("uses the selected catalog language for formatting", () => {
+  it("uses the browser preference that matches the catalog as the locale", () => {
     const catalogs = indexCatalogFiles([
       ["en_EN.json", english],
       ["pt.json", portuguese],
     ]);
 
-    expect(selectCatalog("pt-PT", [], catalogs).locale).toBe("pt");
-    expect(selectCatalog("en-GB", [], catalogs).locale).toBe("en");
+    const selected = selectCatalog(null, ["sv-SE", "pt-PT"], catalogs);
+
+    expect(selected).toEqual({
+      catalog: portuguese,
+      catalogLocale: "pt",
+      resolvedLocale: "pt-PT",
+    });
   });
 });

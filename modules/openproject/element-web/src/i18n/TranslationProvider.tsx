@@ -21,15 +21,15 @@ export function TranslationProvider({
   clientLanguage?: string | null;
   children?: React.ReactNode;
 }) {
-  const selected = selectBrowserCatalog(clientLanguage);
+  const { catalog, catalogLocale, resolvedLocale } =
+    selectBrowserCatalog(clientLanguage);
   const translation = React.useMemo(
     () =>
       createTranslator<React.ReactNode>(
-        selected.catalog,
+        { catalog, catalogLocale, resolvedLocale },
         english,
-        selected.locale,
       ),
-    [selected.catalog, selected.locale],
+    [catalog, catalogLocale, resolvedLocale],
   );
 
   return (
