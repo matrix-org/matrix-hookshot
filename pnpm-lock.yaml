@@ -292,8 +292,8 @@ importers:
         specifier: ^12.0.1
         version: 12.0.1
       matrix-bot-sdk:
-        specifier: npm:@vector-im/matrix-bot-sdk@0.11.0-element.0
-        version: '@vector-im/matrix-bot-sdk@0.11.0-element.0'
+        specifier: npm:@vector-im/matrix-bot-sdk@0.12.1
+        version: '@vector-im/matrix-bot-sdk@0.12.1'
       matrix-widget-api:
         specifier: ^1.14.0
         version: 1.17.0
@@ -1260,8 +1260,8 @@ packages:
     resolution: {integrity: sha512-JlYSjq9Sm/0QoUXfk6C7JppsOG0ESY8BHEIaQgjQ8iQ0GkhvJrhPZbMJmd77/Bgeahd1GENf8896nauf4ximzQ==}
     engines: {node: '>= 24'}
 
-  '@matrix-org/matrix-sdk-crypto-nodejs@0.7.0':
-    resolution: {integrity: sha512-ANbALKMOsK1ppcX6m6XtBTF7O61BIz9vfKdCTnYX/caqSp7NnNmsR8tyS9BmAbvdtrCuNeCIHiWRUQ+R10Zuzg==}
+  '@matrix-org/matrix-sdk-crypto-nodejs@0.8.0':
+    resolution: {integrity: sha512-EGYJfxr+UY4GtSeUr/+vxtotveycr/CjE0K9kYEb7lHifTUB2mQ+XG9eKoRHvotn2mPFy+mrHJ19CPwAA0//BA==}
     engines: {node: '>= 24'}
 
   '@matrix-org/spec@1.16.0':
@@ -3121,8 +3121,8 @@ packages:
     resolution: {integrity: sha512-hwYXJh+eTHoiIqzbWXx236FSIOr3qLEAcvGd/hUnqzLY6GaBxO5nKKefXhc3uTPlmfQrgRvdtoUiqH4HfWolgA==}
     engines: {node: '>=24.0.0'}
 
-  '@vector-im/matrix-bot-sdk@0.11.0-element.0':
-    resolution: {integrity: sha512-FlSbXjpThjHcretiquvfvJlMqnwIKPlQpeuVG8MzkpuxO+vNBvTYKBrL281NgFfjAiaVgOzcOVQeo4/pof/lXQ==}
+  '@vector-im/matrix-bot-sdk@0.12.1':
+    resolution: {integrity: sha512-SFgxWtRmSG3GSF9ANWP+004qbY8aB+uNwT2kV2O3Km+xe0H0/cgho3B0ctIWY3I/o80HxER+o+j5NXTBcgM7vg==}
     engines: {node: '>=24.0.0'}
 
   '@vitejs/plugin-react@5.2.0':
@@ -3755,6 +3755,9 @@ packages:
 
   dayjs@1.11.21:
     resolution: {integrity: sha512-98IT+HOahAisibz/yjKbzuOBwYcjJ7BCLPzARyHiyEBmRz4fatF+KPJszEHXsGYjUG234aH/cOjW1wwTbKUZlA==}
+
+  dayjs@1.11.23:
+    resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
 
   debug@2.6.9:
     resolution: {integrity: sha512-bC7ElrdJaJnPbAP+1EotYvqZsb3ecl5wi6Bfi6BJTUcNowp6cvspg0jXznRTKDjm/E7AdgFBVeAPVMNcKGsHMA==}
@@ -4559,6 +4562,10 @@ packages:
     resolution: {integrity: sha512-VRSzKkbMm5jMDoKLbltAkFQ5Qr7VDiTFGXxYFXXowVj387GeGNOCsOH6Msy00SGZ3Fp84b1Naa1psqgcCIEP5Q==}
     engines: {node: '>=0.10.0'}
 
+  is-plain-object@5.1.0:
+    resolution: {integrity: sha512-bUi/yjmtKYcRVUtWRGr0UA6xEFh2I6zWUwMrUXB3s7bmYCaZ8a+0ZsTRkrawh/mzlSD1Y0Ph8bp/U+TvBpWDNw==}
+    engines: {node: '>=0.10.0'}
+
   is-promise@2.2.2:
     resolution: {integrity: sha512-+lP4/6lKUBfQjZ2pdxThZvLUAafmZb8OAxFb8XXtiQmS35INgr85hdOGoEs124ez1FCnZJt6jau/T+alh58QFQ==}
 
@@ -4732,6 +4739,9 @@ packages:
 
   launder@1.7.1:
     resolution: {integrity: sha512-mU6WRz5EusL9ZZuiZ5SO4Y6C0P9PAUR9iwdb6bzj4KDihm28DiHFw+/yk9DBH4f+Pv1wuzQ4e2jV3oQ7mkIqvw==}
+
+  launder@1.7.2:
+    resolution: {integrity: sha512-DLg3HPnHUfBi5/MxMLmJD12dmlMpFEC2HgMW6vkZ/9JR0RU00kXoRGvDxAvFmdO0o610OA77i4FgNTLucmhDVg==}
 
   lazystream@1.0.1:
     resolution: {integrity: sha512-b94GiNHQNy6JNTrt5w6zNyffMrNkXZb3KTkCZJb2V1xaEGCk093vkZ2jk3tpaeP33/OiXC+WvK9AxUebnf5nbw==}
@@ -4969,6 +4979,10 @@ packages:
 
   morgan@1.11.0:
     resolution: {integrity: sha512-zSkVu3t18r39pw4ixfBKvfZi3y2UOqr7d4WYwcj3m8nXpEQK4rPO6GLzs/CExoRgmX3y9EjmmcXqv6jq0SK46g==}
+    engines: {node: '>= 0.8.0'}
+
+  morgan@1.12.1:
+    resolution: {integrity: sha512-tljKC0ex20AjO58Ob/eZ53JloycbVswbVNCHx6V6VLGzqt/w8dIynVGL0G8qVjNKwiA7sYSogCrN6QtJ82IV+g==}
     engines: {node: '>= 0.8.0'}
 
   ms@2.0.0:
@@ -5522,6 +5536,10 @@ packages:
     resolution: {integrity: sha512-PGtEkc9cbnedU3s9TmzDbpsZ8w086g/0Q8k8/oIO1NLNU3i5k9yn835CrjJSajp1KMmkisbO1qPXxNKO3welAg==}
     engines: {node: '>=22.12.0'}
 
+  sanitize-html@2.18.2:
+    resolution: {integrity: sha512-LTQVNHBeKB5qIae9x2J2Fw68ORnES++8vzYaG7DFT8P4GVCJFeHffHnRUzf5Mrxfx+4GweIvMRqkBPHHodaVNg==}
+    engines: {node: '>=22.12.0'}
+
   sass@1.101.0:
     resolution: {integrity: sha512-OL3GoQyoUdDt843DpVmDO6y2k1sc5IhUDSpu8XucEI+35neq5QivZ1iuegnpraEVTJXlQGK1gl27zKcTLEPbQw==}
     engines: {node: '>=20.19.0'}
@@ -5967,6 +5985,10 @@ packages:
 
   undici@8.12.3:
     resolution: {integrity: sha512-+fdndUTwBP86cVjihTp21hZHo7d6oj1c/47XPA3lL8mM0XHs+C4EkcjmgRsFnFk2f/UONGDy9ItBItmXsLOQHw==}
+    engines: {node: '>=22.19.0'}
+
+  undici@8.14.1:
+    resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
     engines: {node: '>=22.19.0'}
 
   unicode-emoji-modifier-base@1.0.0:
@@ -7061,7 +7083,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@matrix-org/matrix-sdk-crypto-nodejs@0.7.0':
+  '@matrix-org/matrix-sdk-crypto-nodejs@0.8.0':
     dependencies:
       https-proxy-agent: 7.0.6
       node-downloader-helper: 2.1.11
@@ -8766,9 +8788,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@vector-im/matrix-bot-sdk@0.11.0-element.0':
+  '@vector-im/matrix-bot-sdk@0.12.1':
     dependencies:
-      '@matrix-org/matrix-sdk-crypto-nodejs': 0.7.0
+      '@matrix-org/matrix-sdk-crypto-nodejs': 0.8.0
       another-json: 0.2.0
       async-lock: 1.4.1
       chalk: 4.1.2
@@ -8779,10 +8801,10 @@ snapshots:
       lowdb: 1.0.0
       lru-cache: 10.4.3
       mkdirp: 3.0.1
-      morgan: 1.11.0
+      morgan: 1.12.1
       postgres: 3.4.9
-      sanitize-html: 2.17.7
-      undici: 8.12.3
+      sanitize-html: 2.18.2
+      undici: 8.14.1
     transitivePeerDependencies:
       - supports-color
 
@@ -9469,6 +9491,8 @@ snapshots:
   date-names@0.1.13: {}
 
   dayjs@1.11.21: {}
+
+  dayjs@1.11.23: {}
 
   debug@2.6.9:
     dependencies:
@@ -10407,6 +10431,8 @@ snapshots:
 
   is-plain-object@5.0.0: {}
 
+  is-plain-object@5.1.0: {}
+
   is-promise@2.2.2: {}
 
   is-property@1.0.2: {}
@@ -10588,6 +10614,10 @@ snapshots:
   launder@1.7.1:
     dependencies:
       dayjs: 1.11.21
+
+  launder@1.7.2:
+    dependencies:
+      dayjs: 1.11.23
 
   lazystream@1.0.1:
     dependencies:
@@ -10825,6 +10855,16 @@ snapshots:
   moment@2.30.1: {}
 
   morgan@1.11.0:
+    dependencies:
+      basic-auth: 2.0.1
+      debug: 2.6.9
+      depd: 2.0.0
+      on-finished: 2.4.1
+      on-headers: 1.1.0
+    transitivePeerDependencies:
+      - supports-color
+
+  morgan@1.12.1:
     dependencies:
       basic-auth: 2.0.1
       debug: 2.6.9
@@ -11488,6 +11528,15 @@ snapshots:
       parse-srcset: 1.0.2
       postcss: 8.5.28
 
+  sanitize-html@2.18.2:
+    dependencies:
+      escape-string-regexp: 4.0.0
+      htmlparser2: 12.0.0
+      is-plain-object: 5.1.0
+      launder: 1.7.2
+      parse-srcset: 1.0.2
+      postcss: 8.5.28
+
   sass@1.101.0:
     dependencies:
       chokidar: 5.0.0
@@ -12065,6 +12114,8 @@ snapshots:
       '@fastify/busboy': 2.1.1
 
   undici@8.12.3: {}
+
+  undici@8.14.1: {}
 
   unicode-emoji-modifier-base@1.0.0: {}
 
