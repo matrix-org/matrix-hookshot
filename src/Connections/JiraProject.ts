@@ -720,7 +720,7 @@ export class JiraProjectConnection
   }
 
   public async migrateToNewRoom(newRoomId: string): Promise<void> {
-    await this.grantChecker.grantConnection(this.roomId, {
+    await this.grantChecker.grantConnection(newRoomId, {
       url: this.state.url,
     });
     // Copy across state
