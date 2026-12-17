@@ -50,10 +50,6 @@ export class GitHubDiscussionSpace
     if (!github || !config.github) {
       throw Error("GitHub is not configured");
     }
-    await new GrantChecker(as.botIntent, "github").grantConnection(
-      roomId,
-      this.grantKey(event.content),
-    );
     return new GitHubDiscussionSpace(
       as,
       config,
@@ -219,7 +215,7 @@ export class GitHubDiscussionSpace
 
   public async onRemove() {
     log.info(`Removing ${this.toString()} for ${this.roomId}`);
-    this.grantChecker.ungrantConnection(
+    await this.grantChecker.ungrantConnection(
       this.roomId,
       GitHubDiscussionSpace.grantKey(this.state),
     );

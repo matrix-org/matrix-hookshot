@@ -15,7 +15,10 @@ import {
 } from "matrix-bot-sdk";
 import { Logger } from "matrix-appservice-bridge";
 import { botCommand, BotCommands, compileBotCommands } from "../BotCommands";
-import { MatrixMessageContent } from "../MatrixEvent";
+import {
+  MatrixEvent as HookshotMatrixEvent,
+  MatrixMessageContent,
+} from "../MatrixEvent";
 import { CommandConnection } from "./CommandConnection";
 import { UserTokenStore } from "../tokens/UserTokenStore";
 import { ApiError, ErrCode } from "../api";
@@ -284,6 +287,14 @@ export class OpenProjectConnection
       storage,
       config.messaging,
     );
+    await new OpenProjectGrantChecker(
+      as,
+      intent,
+      tokenStore,
+      config.openProject.baseURL,
+    ).grantConnection(roomId, {
+      url: validData.url,
+    });
     await intent.underlyingClient.sendStateEvent(
       roomId,
       OpenProjectConnection.CanonicalEventType,
@@ -292,12 +303,6 @@ export class OpenProjectConnection
     );
     log.info(
       `Created connection via provisionConnection ${connection.toString()}`,
-    );
-    await new OpenProjectGrantChecker(as, intent, tokenStore).grantConnection(
-      roomId,
-      {
-        url: validData.url,
-      },
     );
     return { connection };
   }
@@ -405,7 +410,12 @@ export class OpenProjectConnection
       "openproject",
     );
     this.botUserId = intent.userId;
-    this.grantChecker = new OpenProjectGrantChecker(as, intent, tokenStore);
+    this.grantChecker = new OpenProjectGrantChecker(
+      as,
+      intent,
+      tokenStore,
+      config.baseURL,
+    );
     this.url = new URL(state.url);
     this.projectId = OpenProjectConnection.projectIdFromUrl(
       this.url,
@@ -432,6 +442,17 @@ export class OpenProjectConnection
       },
       sender,
     );
+  }
+
+  public async onStateUpdate(stateEv: HookshotMatrixEvent<unknown>) {
+    // Check the grant against the *new* state, as the update may change the project.
+    const newState = this.validateConnectionState(stateEv.content);
+    await this.grantChecker.assertConnectionGranted(
+      this.roomId,
+      { url: newState.url },
+      stateEv.sender,
+    );
+    await super.onStateUpdate(stateEv);
   }
 
   public async onWorkPackageCreated(
@@ -929,7 +950,7 @@ export class OpenProjectConnection
   }
 
   public async migrateToNewRoom(newRoomId: string): Promise<void> {
-    await this.grantChecker.grantConnection(this.roomId, {
+    await this.grantChecker.grantConnection(newRoomId, {
       url: this.state.url,
     });
     // Copy across state

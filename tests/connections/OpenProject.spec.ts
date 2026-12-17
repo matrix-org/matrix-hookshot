@@ -16,6 +16,8 @@ import { SetupConnection } from "../../src/Connections/SetupConnection";
 import { CommandError } from "../../src/Errors";
 import type { UserTokenStore } from "../../src/tokens/UserTokenStore";
 import { AppserviceMock } from "../utils/AppserviceMock";
+import { GrantRejectedError } from "../../src/grants/GrantCheck";
+import { OpenProjectGrantChecker } from "../../src/openproject/GrantChecker";
 import { BASE_URL, WORK_PACKAGE } from "../openproject/WorkPackageFixtures";
 
 const ROOM_ID = "!openproject:example.test";
@@ -71,7 +73,7 @@ function createConnection(
       } as unknown as InstantiateConnectionOpts["storage"],
     },
   );
-  return { connection, intent };
+  return { connection, intent, appservice };
 }
 
 function createConnectionState(
@@ -561,5 +563,60 @@ describe("OpenProjectConnection", () => {
         intent.sentEvents[0].content["com.beeper.linkpreviews"],
       ).toBeUndefined();
     });
+  });
+});
+
+describe("OpenProjectConnection grants", () => {
+  const OTHER_USER = "@bob:example.test";
+  const OTHER_PROJECT_URL = `${BASE_URL}projects/2`;
+
+  it("checks the grant when a state update changes the project", async () => {
+    const { connection, appservice, intent } = createConnection();
+    await new OpenProjectGrantChecker(
+      appservice,
+      intent,
+      {} as UserTokenStore,
+      BASE_URL,
+    ).grantConnection(ROOM_ID, { url: PROJECT_URL });
+    await expect(
+      connection.onStateUpdate({
+        content: { url: OTHER_PROJECT_URL, events: ["work_package:updated"] },
+        event_id: "$state",
+        origin_server_ts: 0,
+        sender: OTHER_USER,
+        state_key: "state-key",
+        type: OpenProjectConnection.CanonicalEventType,
+      }),
+    ).rejects.toBeInstanceOf(GrantRejectedError);
+    expect(connection.getProvisionerDetails().config.url).toBe(PROJECT_URL);
+  });
+
+  it("will fall back to checking the sender's OpenProject access", async () => {
+    const appservice = AppserviceMock.create();
+    const getProject = vi.fn(async () => ({}));
+    const tokenStore = {
+      getOpenProjectForUser: async (userId: string) =>
+        userId === USER_ID ? { getProject } : null,
+    } as unknown as UserTokenStore;
+    const checker = new OpenProjectGrantChecker(
+      appservice,
+      appservice.botIntent,
+      tokenStore,
+      BASE_URL,
+    );
+
+    await expect(
+      checker.assertConnectionGranted(
+        ROOM_ID,
+        { url: OTHER_PROJECT_URL },
+        OTHER_USER,
+      ),
+    ).rejects.toBeInstanceOf(GrantRejectedError);
+    await checker.assertConnectionGranted(
+      ROOM_ID,
+      { url: OTHER_PROJECT_URL },
+      USER_ID,
+    );
+    expect(getProject).toHaveBeenCalledWith(2);
   });
 });
