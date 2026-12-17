@@ -2,7 +2,7 @@
 
 Each language has one catalog in `packages/common/src/i18n/strings/`. `en_EN.json` is the English source. Translations follow Element Web's filename convention, such as `sv.json`, `de_DE.json`, or `pt_BR.json`. Keep the same nested keys in each file. A translation may omit messages; unknown keys are errors. Missing translated messages fall back to English.
 
-The widget and module use the client's language when it is valid. They try the normalized catalog candidates provided by Element Web's language helper, then fall back to English. Two-part tags such as `fr-CA` and `zh-Hant` can fall back to their base language; longer tags such as `zh-Hant-TW` require an exact catalog. Browser languages are checked in order only when the client language is missing or invalid, using the same candidate rules for each preference. Formatting uses the selected catalog's locale, so selecting `fr` also uses `fr` for date and number formatting. A regional preference does not select a sibling regional catalog, such as `pt-BR` for `pt-PT`.
+Automatic catalog selection tries the client's locale when it is valid. If the client locale is missing or invalid, it tries the browser locales in order. Each preference uses the catalog candidates from Element Web's language helper. Two-part tags such as `fr-CA` and `zh-Hant` can fall back to their base language. Longer tags such as `zh-Hant-TW` require an exact match. For example, `pt-PT` tries `pt-pt` and `pt`. If no candidate matches, the English catalog is used.
 
 Organize messages by scope and consumer, then by feature. Use snake_case keys:
 
@@ -32,7 +32,7 @@ return (
 );
 ```
 
-For interpolation, pass values as the second argument, for example `t("common|widget|greeting", { name })`. Use `|` between path parts, and pass the full key to each call. `TranslationProvider` supplies the catalog and formatting locale and caches message formatters. The widget and OAuth entry points initialize the provider before rendering. The `t` API returns plain text. Use the `locale` returned by `useTranslation()` for locale-aware formatting. For messages containing rich-text tags, use `rich` and provide a function for each tag. Keep the whole sentence in the catalog so translations can reorder its parts:
+For interpolation, pass values as the second argument, as in `t("common|widget|greeting", { name })`. Use `|` between path parts, and pass the full key to each call. The `t` function returns plain text. For messages containing rich-text tags, use `rich` and provide a function for each tag. Keep the whole sentence in the catalog so translations can reorder its parts.
 
 ```json
 { "help": "Read the <link>help page</link> for more information." }
@@ -44,9 +44,17 @@ const { rich } = useTranslation();
 rich("common|widget|help", { link: (chunks) => <a href="/help">{chunks}</a> });
 ```
 
+Use the translation API's resolved `locale` for standalone dates and numbers.
+
+```tsx
+const { locale } = useTranslation();
+const formattedDate = new Intl.DateTimeFormat(locale).format(date);
+const formattedNumber = new Intl.NumberFormat(locale).format(count);
+```
+
 Run these commands from the repository root:
 
-- `pnpm run validate-i18n` checks catalog keys, runs Matrix catalog linting, and uses FormatJS to check ICU syntax and structural compatibility with English. The widget build also runs this validation.
+- `pnpm run validate-i18n` checks catalog keys, runs Matrix catalog linting, and uses FormatJS to check ICU syntax and structural compatibility with English.
 - `pnpm run i18n:lint` runs Matrix catalog linting on its own.
 - `pnpm run i18n:sort` sorts the catalogs in place.
 - `pnpm run i18n:compare <source> <target>` checks whether two files are identical. File paths are relative to `packages/common`.
@@ -55,4 +63,4 @@ Run these commands from the repository root:
 
 For catalog extraction to work, get `t` and `rich` from `useTranslation()` in components as shown above, and write the full key in each call, such as `t("common|widget|config|loading")`.
 
-The widget and module browser builds use Vite to discover the shared JSON catalogs and bundle them. Restart the dev server after adding or removing a catalog. The bridge provider uses the English catalog by default and can accept a catalog explicitly.
+Browser builds use Vite to discover and bundle the shared JSON catalogs. Restart the dev server after adding or removing a catalog.
