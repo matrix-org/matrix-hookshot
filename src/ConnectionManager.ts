@@ -160,7 +160,7 @@ export class ConnectionManager extends EventEmitter {
     serviceType: string,
     rollbackBadState: boolean,
   ) {
-    if (!this.isStateAllowed(roomId, state, serviceType)) {
+    if (!this.canManageConnections(state.sender, serviceType)) {
       if (rollbackBadState) {
         void this.tryRestoreState(roomId, intent, state, serviceType);
       }
@@ -205,15 +205,14 @@ export class ConnectionManager extends EventEmitter {
     );
   }
 
-  private isStateAllowed(
-    roomId: string,
-    state: StateEvent,
-    serviceType: string,
-  ) {
+  /**
+   * Check if a user may manage connections of the given service type. Bot users always may.
+   */
+  private canManageConnections(sender: string, serviceType: string) {
     return (
-      this.botUsersManager.isBotUser(state.sender) ||
+      this.botUsersManager.isBotUser(sender) ||
       this.config.checkPermission(
-        state.sender,
+        sender,
         serviceType,
         BridgePermissionLevel.manageConnections,
       )
@@ -247,7 +246,7 @@ export class ConnectionManager extends EventEmitter {
         }
       } while (
         --attemptsRemaining > 0 &&
-        !this.isStateAllowed(roomId, state, serviceType)
+        !this.canManageConnections(state.sender, serviceType)
       );
       await intent.underlyingClient.sendStateEvent(
         roomId,
@@ -863,11 +862,42 @@ export class ConnectionManager extends EventEmitter {
     }
   }
 
+  /**
+   * Find who tombstoned a room in favour of a new room.
+   *
+   * @returns The sender of the tombstone, or `undefined` if the old room has not been
+   *          tombstoned in favour of `newRoomId`.
+   */
+  private async getTombstoneSenderFor(
+    oldRoomId: string,
+    newRoomId: string,
+  ): Promise<string | undefined> {
+    const oldRoomBot = this.botUsersManager.getBotUserInRoom(oldRoomId);
+    if (!oldRoomBot) {
+      return undefined;
+    }
+    // The client only returns the content of a single state event, and we need the sender too.
+    const state = await retry(
+      () => oldRoomBot.intent.underlyingClient.getRoomState(oldRoomId),
+      GET_STATE_ATTEMPTS,
+      GET_STATE_TIMEOUT_MS,
+      retryMatrixErrorFilter,
+    );
+    const tombstone = state.find(
+      (e) => e.type === "m.room.tombstone" && e.state_key === "",
+    );
+    if (tombstone?.content?.replacement_room !== newRoomId) {
+      return undefined;
+    }
+    return tombstone.sender;
+  }
+
   private async checkAndMigrateUpgradedRoom(newRoomId: string) {
     // Remove the room from the set while we process it to prevent concurrent attempts.
     this.pendingRoomUpgrades.delete(newRoomId);
     let bot: BotUser | undefined;
     let oldRoomId: string | undefined;
+    let tombstoneSender: string | undefined;
     try {
       // NOTE: We just care about having *any* bot in the room, rather than the specific
       // service bot. We just need one bot that can send the appropriate state.
@@ -899,6 +929,15 @@ export class ConnectionManager extends EventEmitter {
         );
         return;
       }
+      // Anyone can create a room claiming any predecessor, so require the predecessor
+      // to have been tombstoned in favour of this room before moving its connections.
+      tombstoneSender = await this.getTombstoneSenderFor(oldRoomId, newRoomId);
+      if (!tombstoneSender) {
+        log.error(
+          `Upgraded room ${newRoomId} claims predecessor ${oldRoomId}, but that room has not been tombstoned in favour of it. Ignoring upgrade!`,
+        );
+        return;
+      }
     } catch (ex) {
       // We hit an unexpected failure, so add back to the set.
       this.pendingRoomUpgrades.add(newRoomId);
@@ -908,6 +947,18 @@ export class ConnectionManager extends EventEmitter {
     for (const connection of this.getAllConnectionsForRoom(oldRoomId)) {
       if (connection.isStatic) {
         // Static connections cannot be migrated.
+        continue;
+      }
+      const cd: ConnectionDeclaration =
+        Object.getPrototypeOf(connection).constructor;
+      // Upgrading a room only needs Matrix power in the old room, so only carry across
+      // connections the upgrader could have set up themselves. Anything skipped here stays
+      // behind in the tombstoned room, which we never load connections from, so it will
+      // need to be recreated by someone who has permission.
+      if (!this.canManageConnections(tombstoneSender, cd.ServiceCategory)) {
+        log.warn(
+          `Not migrating ${connection.toString()} to ${newRoomId}, as ${tombstoneSender} is not permitted to manage ${cd.ServiceCategory} connections`,
+        );
         continue;
       }
       if (connection.migrateToNewRoom) {
