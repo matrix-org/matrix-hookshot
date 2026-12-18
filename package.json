@@ -144,6 +144,11 @@
     "vitest": "catalog:"
   },
   "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=24.0.0",
+      "onFail": "error"
+    },
     "packageManager": {
       "name": "pnpm",
       "version": "^12.29.0"
