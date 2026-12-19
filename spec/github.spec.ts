@@ -76,7 +76,10 @@ describe("GitHub", () => {
     return testEnv?.tearDown();
   });
 
-  test("should be able to handle a GitHub event", async () => {
+  async function connect(
+    repo = "my-repo",
+    threading?: GitHubRepoConnectionState["threading"],
+  ) {
     const user = testEnv.getUser("user");
     const bridgeApi = await getBridgeApi(
       testEnv.opts.config?.widgets?.publicUrl!,
@@ -100,7 +103,8 @@ describe("GitHub", () => {
       "my-test",
       {
         org: "my-org",
-        repo: "my-repo",
+        repo,
+        threading,
       } satisfies GitHubRepoConnectionState,
     );
 
@@ -110,6 +114,11 @@ describe("GitHub", () => {
         (await bridgeApi.getConnectionsForRoom(testRoomId)).length === 1,
     );
 
+    return { user, testRoomId };
+  }
+
+  test("should be able to handle a GitHub event", async () => {
+    const { user, testRoomId } = await connect();
     const webhookNotice = user.waitForRoomEvent<MessageEventContent>({
       eventType: "m.room.message",
       sender: testEnv.botMxid,
@@ -145,6 +154,15 @@ describe("GitHub", () => {
       },
     });
 
+    await webhook("pull_request", webhookPayload);
+    // And await the notice.
+    const { body } = (await webhookNotice).data.content;
+    expect(body).toContain("**alice** opened a new PR");
+    expect(body).toContain("https://github.com/my-org/my-repo/pulls/1");
+    expect(body).toContain("My test pull request");
+  });
+
+  async function webhook(eventName: string, webhookPayload: string) {
     const hmac = createHmac(
       "sha256",
       testEnv.opts.config?.github?.webhook.secret!,
@@ -156,7 +174,7 @@ describe("GitHub", () => {
     const req = await fetch(`http://localhost:${webhooksPort}/github/webhook`, {
       method: "POST",
       headers: {
-        "x-github-event": "pull_request",
+        "x-github-event": eventName,
         "X-Hub-Signature-256": `sha256=${hmac.read().toString("hex")}`,
         "X-GitHub-Delivery": randomUUID(),
         "Content-Type": "application/json",
@@ -165,12 +183,46 @@ describe("GitHub", () => {
     });
     expect(req.status).toBe(200);
     expect(await req.text()).toBe("OK");
+  }
 
-    // And await the notice.
-    const { body } = (await webhookNotice).data.content;
-    expect(body).toContain("**alice** opened a new PR");
-    expect(body).toContain("https://github.com/my-org/my-repo/pulls/1");
-    expect(body).toContain("My test pull request");
+  test("links GitHub comments to the original Matrix event", async () => {
+    const { user, testRoomId } = await connect("threaded", { issues: true });
+    const notice = () =>
+      user.waitForRoomEvent({
+        eventType: "m.room.message",
+        sender: testEnv.botMxid,
+        roomId: testRoomId,
+      });
+    const repository = { name: "threaded", owner: { login: "my-org" } };
+    const issue = {
+      number: 42,
+      node_id: "I_42",
+      title: "A threaded issue",
+      user: { login: "alice" },
+      html_url: "https://github.com/my-org/threaded/issues/42",
+    };
+    await webhook(
+      "issues",
+      JSON.stringify({ action: "opened", repository, issue }),
+    );
+    const root = (await notice()).data;
+    expect(root.content.body).toContain(issue.title);
+    const comment = {
+      body: "This is a reply",
+      user: issue.user,
+      node_id: "IC_1",
+      html_url: issue.html_url + "#issuecomment-1",
+    };
+    await webhook(
+      "issue_comment",
+      JSON.stringify({ action: "created", repository, issue, comment }),
+    );
+    const reply = (await notice()).data;
+    expect(reply.content.body).toContain(comment.body);
+    expect(reply.content["m.relates_to"]).toMatchObject({
+      rel_type: "m.thread",
+      event_id: root.event_id,
+    });
   });
 
   test("should redirect invalid oauth requests to oauth.html", async () => {
