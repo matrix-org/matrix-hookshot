@@ -1,3 +1,4 @@
+import { MemoryStorageProvider } from "../../src/stores/MemoryStorageProvider";
 import { describe, it, expect, vi } from "vitest";
 import {
   GitHubRepoConnection,
@@ -56,6 +57,7 @@ const GITHUB_ISSUE_CREATED_PAYLOAD = {
 function createConnection(
   state: Record<string, unknown> = {},
   isExistingState = false,
+  storage = new MemoryStorageProvider(),
 ) {
   const mq = createMessageQueue();
   mq.subscribe("*");
@@ -84,8 +86,9 @@ function createConnection(
     // Default config always contains GitHub
     DefaultConfig.github!,
     DefaultConfig.messaging,
+    storage,
   );
-  return { connection, intent: intent as IntentMock, as };
+  return { connection, intent: intent as IntentMock, as, storage };
 }
 
 describe("GitHubRepoConnection", () => {
@@ -171,6 +174,97 @@ describe("GitHubRepoConnection", () => {
         },
         true,
       );
+    });
+  });
+
+  describe("repository threads", () => {
+    const threading = {
+      issues: true,
+      pullRequests: true,
+    };
+    const issue = {
+      ...GITHUB_ISSUE,
+      node_id: "I_1",
+      body: "Description",
+      state: "open",
+    };
+    const comment = {
+      body: "Full text ".repeat(50),
+      user: issue.user,
+      node_id: "C_1",
+      html_url: issue.html_url + "#comment",
+    };
+    it("creates a single root on concurrent first comments and reuses the stored root after reloading the connection", async () => {
+      const { connection, intent, storage } = createConnection({ threading });
+      const payload = { issue, comment } as never;
+      await Promise.all([
+        connection.onIssueCommentCreated(payload),
+        connection.onIssueCommentCreated(payload),
+      ]);
+      expect(intent.sentEvents).toHaveLength(2);
+      expect(intent.sentEvents[0].content.body).toContain(issue.body);
+      expect(intent.sentEvents[1].content.body).toContain(comment.body);
+      expect(intent.sentEvents[1].content["m.relates_to"]).toMatchObject({
+        rel_type: "m.thread",
+        event_id: "event_0",
+      });
+      const restarted = createConnection({ threading }, false, storage);
+      await restarted.connection.onIssueEdited({
+        issue: { ...issue, title: "New title" },
+      } as never);
+      expect(restarted.intent.sentEvents[0].content["m.relates_to"]).toEqual({
+        rel_type: "m.replace",
+        event_id: "event_0",
+      });
+      await restarted.connection.onIssueCommentCreated({
+        issue,
+        comment: { ...comment, node_id: "C_2" },
+      } as never);
+      expect(
+        restarted.intent.sentEvents[1].content["m.relates_to"]["m.in_reply_to"]
+          .event_id,
+      ).toBe("event_1");
+    });
+
+    it("keeps oversized Unicode comments in one thread without losing text", async () => {
+      const { connection, intent } = createConnection({ threading });
+      const body = "🦊".repeat(16000);
+      await connection.onIssueCommentCreated({
+        issue,
+        comment: { ...comment, body },
+      } as never);
+      const replies = intent.sentEvents.slice(1);
+      expect(replies.length).toBeGreaterThan(1);
+      for (const { content } of replies) {
+        expect(content["m.relates_to"].event_id).toBe("event_0");
+        expect(Buffer.byteLength(JSON.stringify(content))).toBeLessThan(60000);
+      }
+      expect(replies.map((e) => e.content.body.split("\n\n")[1]).join("")).toBe(
+        body,
+      );
+    });
+
+    it("does not recreate a root on a failed storage read", async () => {
+      const { connection, intent, storage } = createConnection({ threading });
+      vi.spyOn(storage, "getGitHubThread").mockRejectedValueOnce(
+        new Error("offline"),
+      );
+      await expect(
+        connection.onIssueCreated({ issue } as never),
+      ).rejects.toThrow("offline");
+      intent.expectNoEvent();
+    });
+
+    it("respects issue label filters", async () => {
+      const { connection, intent } = createConnection({
+        threading: { issues: true },
+        excludingLabels: ["hidden"],
+      });
+      await connection.onIssueCommentCreated({
+        issue: { ...issue, labels: [{ name: "hidden" }] },
+        comment,
+      } as never);
+      intent.expectNoEvent();
     });
   });
 

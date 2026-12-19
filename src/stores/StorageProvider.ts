@@ -1,3 +1,4 @@
+import type { GitHubThread } from "../github/Threads";
 import { ProvisioningStore } from "matrix-appservice-bridge";
 import { IAppserviceStorageProvider, IStorageProvider } from "matrix-bot-sdk";
 import { IssuesGetResponseData } from "../github/Types";
@@ -14,6 +15,8 @@ export const MAX_HOUND_ITEMS = 100;
 
 export interface IBridgeStorageProvider
   extends IAppserviceStorageProvider, IStorageProvider, ProvisioningStore {
+  getGitHubThread(key: string): Promise<GitHubThread | null>;
+  setGitHubThread(key: string, value: GitHubThread): Promise<void>;
   connect?(): Promise<void>;
   disconnect?(): Promise<void>;
   setGithubIssue(
