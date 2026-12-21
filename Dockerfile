@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
 ARG NODE_VERSION=24
 
+# PNPM source
+FROM ghcr.io/pnpm/pnpm@sha256:3124aecab7198bf53e203bad0cb9bb21e07840bffaad6482737bc7ec28c4a448 AS pnpm
+
 # Stage 0: Build the thing
 # Need debian based image to build the native rust module
 # as musl doesn't support cdylib
@@ -22,7 +25,11 @@ WORKDIR /src
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY modules ./modules
-RUN corepack enable pnpm
+
+# Install pnpm (https://pnpm.io/docker#adding-pnpm-to-your-own-image)
+COPY --from=pnpm /opt/pnpm /opt/pnpm
+RUN for bin in pnpm pn pnpx pnx; do ln -s "/opt/pnpm/$bin" "/usr/local/bin/$bin"; done
+
 RUN pnpm config set store-dir /cache/pnpm-store
 RUN pnpm install --frozen-lockfile
 
@@ -40,7 +47,11 @@ RUN apt-get update && apt-get install -y openssl ca-certificates
 
 COPY --from=builder /src/pnpm-lock.yaml /src/package.json /src/pnpm-workspace.yaml ./
 COPY --from=builder /cache/pnpm-store /cache/pnpm-store
-RUN corepack enable pnpm
+
+# Install pnpm (https://pnpm.io/docker#adding-pnpm-to-your-own-image)
+COPY --from=pnpm /opt/pnpm /opt/pnpm
+RUN for bin in pnpm pn pnpx pnx; do ln -s "/opt/pnpm/$bin" "/usr/local/bin/$bin"; done
+
 RUN pnpm config set store-dir /cache/pnpm-store
 
 RUN NODE_ENV=production pnpm install --frozen-lockfile && pnpm store prune
