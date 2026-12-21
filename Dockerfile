@@ -39,11 +39,15 @@ WORKDIR /bin/matrix-hookshot
 RUN apt-get update && apt-get install -y openssl ca-certificates
 
 COPY --from=builder /src/pnpm-lock.yaml /src/package.json /src/pnpm-workspace.yaml ./
-COPY --from=builder /cache/pnpm-store /cache/pnpm-store
 RUN corepack enable pnpm
 RUN pnpm config set store-dir /cache/pnpm-store
 
-RUN NODE_ENV=production pnpm install --frozen-lockfile && pnpm store prune
+# Mount the builder's store (which includes devDependencies) instead of copying
+# it in, and keep pnpm's registry metadata cache on a cache mount, so neither
+# ends up in the image. `--prod` is needed: pnpm 11 doesn't infer it from NODE_ENV.
+RUN --mount=type=bind,from=builder,source=/cache/pnpm-store,target=/cache/pnpm-store,rw \
+    --mount=type=cache,target=/root/.cache/pnpm \
+    NODE_ENV=production pnpm install --prod --frozen-lockfile
 
 COPY --from=builder /src/lib ./
 COPY --from=builder /src/public ./public
