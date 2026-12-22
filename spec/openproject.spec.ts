@@ -410,7 +410,7 @@ describe("OpenProject", () => {
     );
 
     const expectedBody =
-      'Work package [50](http://mytestproject.com/projects/demo-project/work_packages/50): "test 133" — added to the timeline';
+      'Work package [50](http://mytestproject.com/projects/demo-project/work_packages/50): "test 133"';
     const webhookAnchor = user.waitForRoomEvent<MessageEventContent>({
       eventType: "m.room.message",
       sender: testEnv.botMxid,
@@ -619,7 +619,7 @@ describe("OpenProject", () => {
       eventType: "m.room.message",
       sender: testEnv.botMxid,
       roomId,
-      body: `Work package [50](${workPackageUrl}): "test 133" — added to the timeline`,
+      body: `Work package [50](${workPackageUrl}): "test 133"`,
     });
     await sendOpenProjectWebhook(
       OPEN_PROJECT_PAYLOAD,
@@ -656,7 +656,7 @@ describe("OpenProject", () => {
       eventType: "m.room.message",
       sender: testEnv.botMxid,
       roomId,
-      body: `* Work package [50](${workPackageUrl}): "updated test 133" — added to the timeline`,
+      body: `* Work package [50](${workPackageUrl}): "updated test 133"`,
     });
     await sendOpenProjectWebhook(
       {
@@ -692,7 +692,7 @@ describe("OpenProject", () => {
       eventType: "m.room.message",
       sender: testEnv.botMxid,
       roomId,
-      body: `* Work package [50](${workPackageUrl}): "updated test 133" — removed from the timeline`,
+      body: `* Work package [50](${workPackageUrl}): "updated test 133" — This card is no longer being updated.`,
     });
     await user.sendText(roomId, "!openproject timeline remove 50");
     const inactiveReplacement = (await removedAnchor).data
@@ -711,7 +711,7 @@ describe("OpenProject", () => {
       eventType: "m.room.message",
       sender: testEnv.botMxid,
       roomId,
-      body: `Work package [50](${workPackageUrl}): "re-added test 133" — added to the timeline`,
+      body: `Work package [50](${workPackageUrl}): "re-added test 133"`,
     });
     await sendOpenProjectWebhook(
       {
