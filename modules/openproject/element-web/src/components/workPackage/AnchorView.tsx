@@ -38,7 +38,6 @@ export function AnchorView({ vm }: { vm: AnchorViewModel }) {
           id={details.id}
           url={details.url}
           project={details.project}
-          isClosed={details.status.isClosed}
         />
         <TitleView subject={details.subject} />
         <MetadataView

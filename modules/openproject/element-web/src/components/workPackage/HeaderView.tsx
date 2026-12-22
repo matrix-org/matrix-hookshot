@@ -7,13 +7,11 @@ export function HeaderView({
   id,
   url,
   project,
-  isClosed,
   isInactive,
 }: {
   id: number;
   url?: string;
   project?: string;
-  isClosed?: boolean;
   isInactive?: boolean;
 }) {
   // `url` originates in untrusted event content and is sanitised here
@@ -21,9 +19,7 @@ export function HeaderView({
   const headerPrefix = "OpenProject · ";
   const headerSuffix = isInactive
     ? " · This card is no longer being updated"
-    : isClosed
-      ? " · (resolved)"
-      : "";
+    : "";
   const headerLink = (project ? `${project} · ` : "") + "#" + id;
 
   return (
