@@ -161,7 +161,7 @@ describe("OpenProject Element Web module", () => {
     );
     expect(anchorRendered.type).toBe(OpenProjectAnchorRenderer);
     const anchorMarkup = renderToStaticMarkup(anchorRendered);
-    expect(anchorMarkup).toContain("(removed from timeline)");
+    expect(anchorMarkup).toContain(" · This card is no longer being updated");
     expect(anchorMarkup).not.toContain("Build the updated bridge");
     expect(anchorMarkup).not.toContain("View package");
 

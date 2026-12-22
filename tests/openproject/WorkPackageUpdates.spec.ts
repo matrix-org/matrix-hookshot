@@ -128,9 +128,7 @@ describe("OpenProjectConnection work-package updates", () => {
       await connection.onWorkPackageCreated(createPayload(workPackage));
 
       expect(intent.sentEvents).toHaveLength(2);
-      expect(intent.sentEvents[0].content.body).toContain(
-        "added to the timeline",
-      );
+      expect(intent.sentEvents[0].content.body).toContain(workPackage.subject);
       expect(intent.sentEvents[0].content.body).not.toContain("\n");
       expect(intent.sentEvents[0].content).toMatchObject({
         body: formatWorkPackageFallback(workPackage, BASE_URL),

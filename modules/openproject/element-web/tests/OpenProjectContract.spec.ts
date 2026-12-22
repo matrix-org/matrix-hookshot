@@ -55,6 +55,7 @@ describe("Hookshot to Element work-package contract", () => {
     expect(markup).toContain("Unassigned");
     expect(markup).toContain("Date 15 Oct");
     expect(markup).toContain("Closed");
+    expect(markup).not.toContain("(resolved)");
   });
 
   it("shows an explicit no-deadline value", () => {
@@ -74,7 +75,7 @@ describe("Hookshot to Element work-package contract", () => {
     );
 
     const markup = renderAnchor(inactiveContent);
-    expect(markup).toContain("removed from timeline");
+    expect(markup).toContain("This card is no longer being updated");
     expect(markup).toContain("work_packages/50");
     expect(markup).not.toContain("View package");
   });
