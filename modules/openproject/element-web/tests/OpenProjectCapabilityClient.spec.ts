@@ -14,7 +14,6 @@ import {
 } from "../src/capabilities/OpenProjectCapabilityClient";
 import {
   OPENPROJECT_ANCHOR_STATE_INACTIVE,
-  OPENPROJECT_EVENT_SCHEMA_VERSION,
   OPENPROJECT_UPDATE_EVENT_KIND,
 } from "@matrix-hookshot/common/openproject";
 import { activeAnchorContent } from "./fixtures/OpenProjectContractFixtures";
