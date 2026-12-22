@@ -1,7 +1,7 @@
 import type {
   OpenProjectProjectContent,
   OpenProjectWorkPackageContent,
-} from "../../src/models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
 
 export const PROJECT: OpenProjectProjectContent = {
   id: 1,

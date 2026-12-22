@@ -6,7 +6,7 @@ import { OpenProjectUpdateRenderer } from "../src/OpenProjectUpdateRenderer";
 import {
   OPENPROJECT_EVENT_SCHEMA_VERSION,
   OPENPROJECT_UPDATE_EVENT_KIND,
-} from "../src/schema/OpenProjectSchema";
+} from "@matrix-hookshot/common/openproject";
 import {
   anchorEventId,
   inactiveReplacement,

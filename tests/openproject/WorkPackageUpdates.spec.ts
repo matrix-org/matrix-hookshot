@@ -11,7 +11,7 @@ import type { IBridgeStorageProvider } from "../../src/stores/StorageProvider";
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../../src/openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 import { formatWorkPackageFallback } from "../../src/openproject/Format";
 import { BASE_URL, WORK_PACKAGE } from "./WorkPackageFixtures";
 

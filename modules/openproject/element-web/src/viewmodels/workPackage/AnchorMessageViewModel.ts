@@ -8,7 +8,7 @@ import {
   type OpenProjectCapabilityClient,
   type OpenProjectProbeResult,
 } from "../../capabilities/OpenProjectCapabilityClient";
-import type { OpenProjectContent } from "../../models/OpenProjectMatrixEventContent";
+import type { OpenProjectContent } from "@matrix-hookshot/common/openproject";
 import { createDetailsSnapshot, type DetailsSnapshot } from "./DetailsSnapshot";
 
 export type AnchorProbeState =

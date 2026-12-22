@@ -7,7 +7,7 @@ import {
 } from "../src/capabilities/OpenProjectCapabilityClient";
 import { OpenProjectAnchorRenderer } from "../src/OpenProjectAnchorRenderer";
 import { OpenProjectUpdateRenderer } from "../src/OpenProjectUpdateRenderer";
-import type { OpenProjectAnchorContent } from "../src/models/OpenProjectMatrixEventContent";
+import type { OpenProjectAnchorContent } from "@matrix-hookshot/common/openproject";
 import {
   activeAnchorContent,
   activeReplacement,

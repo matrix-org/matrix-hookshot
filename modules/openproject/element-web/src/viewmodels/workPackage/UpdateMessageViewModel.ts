@@ -5,7 +5,7 @@ import {
 import type {
   OpenProjectInactiveAnchorContent,
   OpenProjectUpdateContent,
-} from "../../models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
 
 export type OpenProjectUpdateEventContent =
   | OpenProjectUpdateContent

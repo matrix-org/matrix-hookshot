@@ -436,7 +436,7 @@ export class GitLabRepoConnection
     }
     await new GitLabGrantChecker(as, gitlabConfig, tokenStore).grantConnection(
       roomId,
-      { instance: validData.instance, path: validData.path },
+      GitLabRepoConnection.getGrantKey(validData),
     );
     await intent.underlyingClient.sendStateEvent(
       roomId,
@@ -628,16 +628,24 @@ export class GitLabRepoConnection
     );
   }
 
-  public async onStateUpdate(stateEv: MatrixEvent<unknown>) {
-    const validatedState = GitLabRepoConnection.validateState(stateEv.content);
+  private async assertGranted(
+    state: { instance: string; path: string },
+    sender?: string,
+  ) {
     await this.grantChecker.assertConnectionGranted(
       this.roomId,
-      {
-        instance: validatedState.instance,
-        path: validatedState.path,
-      },
-      stateEv.sender,
+      GitLabRepoConnection.getGrantKey(state),
+      sender,
     );
+  }
+
+  public async ensureGrant(sender?: string) {
+    await this.assertGranted(this.state, sender);
+  }
+
+  public async onStateUpdate(stateEv: MatrixEvent<unknown>) {
+    const validatedState = GitLabRepoConnection.validateState(stateEv.content);
+    await this.assertGranted(validatedState, stateEv.sender);
     await super.onStateUpdate(stateEv);
     this.hookFilter.enabledHooks = this.state.enableHooks;
   }
@@ -1169,6 +1177,15 @@ ${data.description}`;
     // Apply previous state to the current config, as provisioners might not return "unknown" keys.
     config = { ...this.state, ...config };
     const validatedConfig = GitLabRepoConnection.validateState(config);
+    if (
+      validatedConfig.instance !== this.state.instance ||
+      validatedConfig.path.toLowerCase() !== this.path
+    ) {
+      throw new ApiError(
+        "Project instance and path cannot be changed. Create a new connection instead.",
+        ErrCode.UnsupportedOperation,
+      );
+    }
     await this.intent.underlyingClient.sendStateEvent(
       this.roomId,
       GitLabRepoConnection.CanonicalEventType,
@@ -1179,11 +1196,15 @@ ${data.description}`;
     this.hookFilter.enabledHooks = this.state.enableHooks;
   }
 
-  private getGrantKey() {
+  private static getGrantKey(state: { instance: string; path: string }) {
     return {
-      instance: this.state.instance,
-      path: this.path,
+      instance: state.instance,
+      path: state.path.toLowerCase(),
     };
+  }
+
+  private getGrantKey() {
+    return GitLabRepoConnection.getGrantKey(this.state);
   }
 
   public async onRemove() {

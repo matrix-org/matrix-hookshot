@@ -4,8 +4,8 @@ import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_ANCHOR_STATE_ACTIVE,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../../schema/OpenProjectSchema";
-import type { OpenProjectActiveAnchorContent } from "../../models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
+import type { OpenProjectActiveAnchorContent } from "@matrix-hookshot/common/openproject";
 import {
   AnchorMessageViewModel,
   type AnchorProbeState,
