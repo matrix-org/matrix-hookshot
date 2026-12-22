@@ -398,7 +398,9 @@ describe("OpenProject marked anchor path", () => {
     rerender(
       withTooltipProvider(renderAnchor(inactiveContent, capabilityClient)),
     );
-    expect(screen.getByText(/removed from timeline/)).toBeTruthy();
+    expect(
+      screen.getByText(/This card is no longer being updated/),
+    ).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Demo project · #50" }),
     ).toBeTruthy();

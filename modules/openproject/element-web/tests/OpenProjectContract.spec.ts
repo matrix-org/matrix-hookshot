@@ -74,7 +74,7 @@ describe("Hookshot to Element work-package contract", () => {
     );
 
     const markup = renderAnchor(inactiveContent);
-    expect(markup).toContain("removed from timeline");
+    expect(markup).toContain("This card is no longer being updated");
     expect(markup).toContain("work_packages/50");
     expect(markup).not.toContain("View package");
   });

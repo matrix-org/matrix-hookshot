@@ -8,23 +8,22 @@ export function HeaderView({
   url,
   project,
   isClosed,
-  action,
+  isInactive,
 }: {
   id: number;
   url?: string;
   project?: string;
   isClosed?: boolean;
-  action?: string;
+  isInactive?: boolean;
 }) {
   // `url` originates in untrusted event content and is sanitised here
   const sanitizedUrl = safeUrl(url);
   const headerPrefix = "OpenProject · ";
-  const headerSuffix =
-    action === "inactive"
-      ? " · (removed from timeline)"
-      : isClosed
-        ? " · (resolved)"
-        : "";
+  const headerSuffix = isInactive
+    ? " · This card is no longer being updated"
+    : isClosed
+      ? " · (resolved)"
+      : "";
   const headerLink = (project ? `${project} · ` : "") + "#" + id;
 
   return (

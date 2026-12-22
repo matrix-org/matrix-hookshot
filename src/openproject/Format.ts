@@ -42,12 +42,25 @@ export function formatWorkPackageFallback(
   baseURL: URL,
   anchorState: OpenProjectAnchorState = OPENPROJECT_ANCHOR_STATE_ACTIVE,
 ): string {
-  const timelineState =
-    anchorState === OPENPROJECT_ANCHOR_STATE_INACTIVE
-      ? "removed from the timeline"
-      : "added to the timeline";
+  return formatAnchorFallback(
+    pkg.id,
+    getWorkPackageUrl(pkg, baseURL),
+    pkg.subject,
+    anchorState,
+  );
+}
 
-  return `Work package [${pkg.id}](${getWorkPackageUrl(pkg, baseURL)}): "${pkg.subject}" — ${timelineState}`;
+function formatAnchorFallback(
+  id: number,
+  url: string,
+  subject: string,
+  anchorState: OpenProjectAnchorState,
+): string {
+  const status =
+    anchorState === OPENPROJECT_ANCHOR_STATE_INACTIVE
+      ? " — This card is no longer being updated."
+      : "";
+  return `Work package [${id}](${url}): "${subject}"${status}`;
 }
 
 export interface OpenProjectWorkPackageMatrixEvent {
@@ -295,7 +308,12 @@ export function formatInactiveWorkPackageAnchorReplacement(
 ): OpenProjectAnchorReplacementMessageContent {
   const workPackage =
     lastActiveContent["org.matrix.matrix-hookshot.openproject.work_package"];
-  const body = `Work package [${workPackage.id}](${workPackage.url}): "${workPackage.subject}" — removed from the timeline`;
+  const body = formatAnchorFallback(
+    workPackage.id,
+    workPackage.url,
+    workPackage.subject,
+    OPENPROJECT_ANCHOR_STATE_INACTIVE,
+  );
   const inactiveContent: OpenProjectInactiveAnchorMessageContent = {
     ...lastActiveContent,
     body,

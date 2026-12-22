@@ -24,7 +24,7 @@ export function AnchorView({ vm }: { vm: AnchorViewModel }) {
             id={details.id}
             url={details.url}
             project={details.project}
-            action={anchor.state}
+            isInactive
           />
         </div>
       </div>
@@ -39,7 +39,6 @@ export function AnchorView({ vm }: { vm: AnchorViewModel }) {
           url={details.url}
           project={details.project}
           isClosed={details.status.isClosed}
-          action={anchor.state}
         />
         <TitleView subject={details.subject} />
         <MetadataView
