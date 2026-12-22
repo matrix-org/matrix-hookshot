@@ -1,7 +1,7 @@
 import type {
   OpenProjectPerson,
   OpenProjectWorkPackageContent,
-} from "../../models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
 import {
   createDescriptionSnapshot,
   type DescriptionSnapshot,

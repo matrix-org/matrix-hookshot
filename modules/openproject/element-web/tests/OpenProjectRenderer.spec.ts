@@ -5,7 +5,7 @@ import { MockViewModel } from "@element-hq/web-shared-components";
 import { OpenProjectMessageRenderer } from "../src/OpenProjectMessageRenderer";
 import { CreatedView } from "../src/components/workPackage/CreatedView";
 import { UpdatedView } from "../src/components/workPackage/UpdatedView";
-import type { OpenProjectContent } from "../src/models/OpenProjectMatrixEventContent";
+import type { OpenProjectContent } from "@matrix-hookshot/common/openproject";
 import { ActionsView } from "../src/components/workPackage/ActionsView";
 import { ChangedDetailsView } from "../src/components/workPackage/ChangedDetailsView";
 import { DescriptionView } from "../src/components/workPackage/DescriptionView";
@@ -18,7 +18,7 @@ import { UpdatedMessageViewModel } from "../src/viewmodels/workPackage/UpdatedMe
 import type {
   OpenProjectWorkPackageChanges,
   OpenProjectWorkPackageContent,
-} from "../src/models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
 import { WORK_PACKAGE } from "./fixtures/WorkPackageFixtures";
 
 const WORK_PACKAGE_KEY = "org.matrix.matrix-hookshot.openproject.work_package";

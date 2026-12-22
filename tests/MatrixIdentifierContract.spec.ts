@@ -4,7 +4,7 @@ import {
   isMatrixDeviceId,
   isMatrixEventId,
   isMatrixRoomId,
-} from "../modules/openproject/element-web/src/utils/identifiers";
+} from "@matrix-hookshot/common/identifiers";
 
 describe("OpenProject to-device identifier contract", () => {
   const request = {
@@ -19,6 +19,8 @@ describe("OpenProject to-device identifier contract", () => {
 
   it.each([
     "!room:example.org",
+    "!room:example.org:8448",
+    "!room:[::1]",
     "!-vN8Lm9NZz4tyPQn9rMsr1916IcWrTkR1Xof8sCmHK4",
   ])("accepts supported room IDs on both sides: %s", (roomId) => {
     expect(isMatrixRoomId(roomId)).toBe(true);
@@ -27,6 +29,16 @@ describe("OpenProject to-device identifier contract", () => {
     }
   });
 
+  it.each(["!", "!:example.org", "!room:", "!room:example.org\u0000"])(
+    "rejects malformed room IDs on both sides: %s",
+    (roomId) => {
+      expect(isMatrixRoomId(roomId)).toBe(false);
+      expect(
+        isHookshotCapabilitiesProbeRequest({ ...request, room_id: roomId }),
+      ).toBe(false);
+    },
+  );
+
   it.each(["$event:example.org", "$event-without-server"])(
     "accepts event IDs on both sides: %s",
     (eventId) => {
@@ -34,6 +46,19 @@ describe("OpenProject to-device identifier contract", () => {
       for (const validate of validators) {
         expect(validate({ ...request, anchor_event_id: eventId })).toBe(true);
       }
+    },
+  );
+
+  it.each(["$", "$event\n", `$${"x".repeat(255)}`])(
+    "rejects malformed event IDs on both sides: %s",
+    (eventId) => {
+      expect(isMatrixEventId(eventId)).toBe(false);
+      expect(
+        isHookshotCapabilitiesProbeRequest({
+          ...request,
+          anchor_event_id: eventId,
+        }),
+      ).toBe(false);
     },
   );
 

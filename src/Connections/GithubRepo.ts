@@ -547,8 +547,8 @@ export class GitHubRepoConnection
     }
     const stateEventKey = `${validData.org}/${validData.repo}`;
     await new GitHubGrantChecker(as, tokenStore).grantConnection(roomId, {
-      org: validData.org,
-      repo: validData.repo,
+      org: validData.org.toLowerCase(),
+      repo: validData.repo.toLowerCase(),
     });
     await intent.underlyingClient.sendStateEvent(
       roomId,
@@ -767,14 +767,17 @@ export class GitHubRepoConnection
     await this.grantChecker.assertConnectionGranted(this.roomId, state, sender);
   }
 
-  protected async validateConnectionState(content: unknown) {
-    const state = GitHubRepoConnection.validateState(content);
-    // Validate the permissions of this state
-    await this.ensureGrant(undefined, { org: this.org, repo: this.repo });
-    return state;
+  protected validateConnectionState(content: unknown) {
+    return GitHubRepoConnection.validateState(content);
   }
 
   public async onStateUpdate(stateEv: MatrixEvent<unknown>) {
+    // Check the grant against the *new* state, as the update may change the repository.
+    const newState = GitHubRepoConnection.validateState(stateEv.content);
+    await this.ensureGrant(stateEv.sender, {
+      org: newState.org.toLowerCase(),
+      repo: newState.repo.toLowerCase(),
+    });
     await super.onStateUpdate(stateEv);
     this.hookFilter.enabledHooks = this.state.enableHooks;
   }
@@ -1956,6 +1959,15 @@ export class GitHubRepoConnection
     // Apply previous state to the current config, as provisioners might not return "unknown" keys.
     const newState = { ...this.state, ...config };
     const validatedConfig = GitHubRepoConnection.validateState(newState);
+    if (
+      validatedConfig.org.toLowerCase() !== this.org ||
+      validatedConfig.repo.toLowerCase() !== this.repo
+    ) {
+      throw new ApiError(
+        "Repository cannot be changed. Create a new connection instead.",
+        ErrCode.UnsupportedOperation,
+      );
+    }
     await this.intent.underlyingClient.sendStateEvent(
       this.roomId,
       GitHubRepoConnection.CanonicalEventType,

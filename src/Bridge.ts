@@ -1484,8 +1484,8 @@ export class Bridge {
                   this.connectionManager.getAllConnectionsOfType.bind(
                     this.connectionManager,
                   ),
-                getIntegrationBotForService:
-                  this.botUsersManager.getIntegrationBotForService.bind(
+                getBotUserForService:
+                  this.botUsersManager.getBotUserForService.bind(
                     this.botUsersManager,
                   ),
                 isBotUserInRoom: this.botUsersManager.isBotUserInRoom.bind(
@@ -2210,7 +2210,7 @@ export class Bridge {
     );
     for (const service of services) {
       if (!isHookshotIntegrationId(service)) continue;
-      const botUser = this.botUsersManager.getIntegrationBotForService(service);
+      const botUser = this.botUsersManager.getBotUserForService(service);
       if (botUser) {
         integrationBots.set(service, botUser.userId);
       }

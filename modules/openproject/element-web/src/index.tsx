@@ -12,7 +12,7 @@ import {
   OpenProjectCapabilityClient,
 } from "./capabilities/OpenProjectCapabilityClient";
 import { OpenProjectMessageRenderer } from "./OpenProjectMessageRenderer";
-import type { OpenProjectContent } from "./models/OpenProjectMatrixEventContent";
+import type { OpenProjectContent } from "@matrix-hookshot/common/openproject";
 import { OpenProjectAnchorRenderer } from "./OpenProjectAnchorRenderer";
 
 function getElementConfig(api: Api): unknown {
