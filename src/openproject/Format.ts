@@ -9,15 +9,19 @@ import {
   OPENPROJECT_EVENT_SCHEMA_VERSION,
   OPENPROJECT_ACTIVITY_EVENT_KIND,
   type OpenProjectAnchorState,
-} from "./Schema";
+} from "@matrix-hookshot/common/openproject";
 import type { OpenProjectWebhookActor, OpenProjectWorkPackage } from "./Types";
+import type {
+  OpenProjectDeadline,
+  OpenProjectWorkPackageMatrixEvent,
+  OpenProjectActiveWorkPackageAnchorMatrixEvent,
+  OpenProjectInactiveWorkPackageAnchorMatrixEvent,
+  OpenProjectWorkPackageAnchorMatrixEvent,
+  OpenProjectWorkPackageActivityMatrixEvent,
+} from "@matrix-hookshot/common/openproject";
+export type { OpenProjectWorkPackageMatrixEvent } from "@matrix-hookshot/common/openproject";
 
 const md = new markdown();
-
-export interface OpenProjectDeadline {
-  date: string;
-  label: "Due" | "Date";
-}
 
 function getWorkPackageUrl(pkg: OpenProjectWorkPackage, baseURL: URL): string {
   return new URL(
@@ -45,105 +49,30 @@ export function formatWorkPackageFallback(
   baseURL: URL,
   anchorState: OpenProjectAnchorState = OPENPROJECT_ANCHOR_STATE_ACTIVE,
 ): string {
-  const timelineState =
+  return formatAnchorFallback(
+    pkg.id,
+    getWorkPackageUrl(pkg, baseURL),
+    pkg.subject,
+    anchorState,
+  );
+}
+
+function formatAnchorFallback(
+  id: number,
+  url: string,
+  subject: string,
+  anchorState: OpenProjectAnchorState,
+): string {
+  const status =
     anchorState === OPENPROJECT_ANCHOR_STATE_INACTIVE
-      ? "removed from the timeline"
-      : "added to the timeline";
-
-  return `Work package [${pkg.id}](${getWorkPackageUrl(pkg, baseURL)}): "${pkg.subject}" — ${timelineState}`;
+      ? " — This card is no longer being updated."
+      : "";
+  return `Work package [${id}](${url}): "${subject}"${status}`;
 }
-
-export interface OpenProjectWorkPackageMatrixEvent {
-  "org.matrix.matrix-hookshot.openproject.work_package": {
-    id: number;
-    subject: string;
-    description: {
-      plain: string;
-      html?: string;
-    };
-    url: string;
-    author: {
-      name: string;
-      url: string;
-    };
-    assignee?: {
-      name: string;
-      url: string;
-    };
-    responsible?: {
-      name: string;
-      url: string;
-    };
-    priority?: {
-      name: string;
-      color: string;
-    };
-    percentageDone: number | null;
-    dueDate: string | null;
-    date: string | null;
-    deadline: OpenProjectDeadline | null;
-    status: {
-      name: string;
-      color: string;
-      isClosed: boolean;
-    };
-    type: {
-      name: string;
-      color: string;
-    };
-  };
-  "org.matrix.matrix-hookshot.openproject.project": {
-    id: number;
-    name: string;
-    url: string;
-  };
-  external_url: string;
-}
-
-export interface OpenProjectActiveWorkPackageAnchorMatrixEvent extends OpenProjectWorkPackageMatrixEvent {
-  "org.matrix.matrix-hookshot.openproject.schema_version": typeof OPENPROJECT_EVENT_SCHEMA_VERSION;
-  "org.matrix.matrix-hookshot.openproject.event_kind": typeof OPENPROJECT_ANCHOR_EVENT_KIND;
-  "org.matrix.matrix-hookshot.openproject.anchor_state": typeof OPENPROJECT_ANCHOR_STATE_ACTIVE;
-  "org.matrix.matrix-hookshot.openproject.snapshot_id": string;
-}
-
-export interface OpenProjectInactiveWorkPackageAnchorMatrixEvent extends OpenProjectWorkPackageMatrixEvent {
-  "org.matrix.matrix-hookshot.openproject.schema_version": typeof OPENPROJECT_EVENT_SCHEMA_VERSION;
-  "org.matrix.matrix-hookshot.openproject.event_kind": typeof OPENPROJECT_ANCHOR_EVENT_KIND;
-  "org.matrix.matrix-hookshot.openproject.anchor_state": typeof OPENPROJECT_ANCHOR_STATE_INACTIVE;
-  "org.matrix.matrix-hookshot.openproject.snapshot_id": string;
-}
-
-export type OpenProjectWorkPackageAnchorMatrixEvent =
-  | OpenProjectActiveWorkPackageAnchorMatrixEvent
-  | OpenProjectInactiveWorkPackageAnchorMatrixEvent;
 
 export interface OpenProjectAnchorFormatOptions {
   snapshotId: string;
   anchorState?: OpenProjectAnchorState;
-}
-
-export interface OpenProjectWorkPackageActivityMatrixEvent {
-  "org.matrix.matrix-hookshot.openproject.work_package": {
-    id: number;
-    subject: string;
-    url: string;
-  };
-  "org.matrix.matrix-hookshot.openproject.project": {
-    id: number;
-    name: string;
-    url: string;
-  };
-  "org.matrix.matrix-hookshot.openproject.actor"?: {
-    id: number;
-    name: string;
-    url: string;
-  };
-  "org.matrix.matrix-hookshot.openproject.changes": string[];
-  "org.matrix.matrix-hookshot.openproject.schema_version": typeof OPENPROJECT_EVENT_SCHEMA_VERSION;
-  "org.matrix.matrix-hookshot.openproject.event_kind": typeof OPENPROJECT_ACTIVITY_EVENT_KIND;
-  "org.matrix.matrix-hookshot.openproject.anchor_event_id"?: string;
-  external_url: string;
 }
 
 export interface OpenProjectActiveAnchorMessageContent extends OpenProjectActiveWorkPackageAnchorMatrixEvent {
@@ -334,7 +263,7 @@ export function formatWorkPackageAnchorReplacement(
 
   return {
     msgtype: "m.notice",
-    body: `${newContent.body}`,
+    body: `* ${newContent.body}`,
     "m.new_content": newContent,
     "m.relates_to": {
       rel_type: "m.replace",
@@ -354,7 +283,12 @@ export function formatInactiveWorkPackageAnchorReplacement(
 ): OpenProjectAnchorReplacementMessageContent {
   const workPackage =
     lastActiveContent["org.matrix.matrix-hookshot.openproject.work_package"];
-  const body = `Work package [${workPackage.id}](${workPackage.url}): "${workPackage.subject}" — removed from the timeline`;
+  const body = formatAnchorFallback(
+    workPackage.id,
+    workPackage.url,
+    workPackage.subject,
+    OPENPROJECT_ANCHOR_STATE_INACTIVE,
+  );
   const inactiveContent: OpenProjectInactiveAnchorMessageContent = {
     ...lastActiveContent,
     "org.matrix.matrix-hookshot.openproject.work_package": {
@@ -372,7 +306,7 @@ export function formatInactiveWorkPackageAnchorReplacement(
 
   return {
     msgtype: "m.notice",
-    body: `${body}`,
+    body: `* ${body}`,
     "m.new_content": inactiveContent,
     "m.relates_to": {
       rel_type: "m.replace",

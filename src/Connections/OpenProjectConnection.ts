@@ -25,6 +25,7 @@ import {
 import {
   MatrixMessageContent,
   type MatrixEvent as CommandMatrixEvent,
+  type MatrixEvent as HookshotMatrixEvent,
 } from "../MatrixEvent";
 import { CommandConnection } from "./CommandConnection";
 import { UserTokenStore } from "../tokens/UserTokenStore";
@@ -55,8 +56,6 @@ import {
 
 // Example: "!op   project" matches the three spaces between the words.
 const COMMAND_PREFIX_WORD_SEPARATOR_REGEX = /\s+/;
-// Example: "/projects/42/" captures "42" as the project ID.
-const PROJECT_ID_FROM_URL_REGEX = /\/projects\/(\d+)\/?/;
 
 export type OpenProjectEventsNames =
   | "work_package:created"
@@ -122,15 +121,14 @@ function validateOpenProjectConnectionState(
   if (!URL.canParse(url)) {
     throw new ApiError("Expected 'url' to be a URL", ErrCode.BadValue);
   }
-  const parsedUrl = new URL(url);
-  if (parsedUrl.origin !== baseUrl.origin) {
+  try {
+    OpenProjectConnection.parseOpenProjectUrl(url, baseUrl);
+  } catch {
     throw new ApiError(
-      `Expected 'url' to match the origin '${baseUrl.origin}'`,
+      `Expected 'url' to be a valid project URL under '${baseUrl.href}'`,
       ErrCode.BadValue,
     );
   }
-  // Validate the URL
-  OpenProjectConnection.projectIdFromUrl(parsedUrl);
   if (commandPrefix) {
     if (typeof commandPrefix !== "string") {
       throw new ApiError(
@@ -318,20 +316,42 @@ export class OpenProjectConnection
     },
   };
 
-  static projectIdFromUrl(url: URL): number {
-    const id = parseInt(
-      PROJECT_ID_FROM_URL_REGEX.exec(url.pathname)?.[1] ?? "",
-    );
-    if (isNaN(id)) {
-      throw Error("URL for project doesnt contain a project ID");
+  /** Parse a project URL under the configured OpenProject installation. */
+  static parseOpenProjectUrl(
+    value: string,
+    baseUrl: URL,
+  ): { projectId: number; canonicalUrl: string } {
+    const url = new URL(value);
+    if (
+      url.origin !== baseUrl.origin ||
+      !url.pathname.startsWith(baseUrl.pathname)
+    ) {
+      throw new Error(
+        "Project URL is outside the configured OpenProject instance",
+      );
     }
-    return id;
+    const relativePath = url.pathname.slice(baseUrl.pathname.length);
+    const match = /^projects\/(\d+)(?:\/|$)/.exec(relativePath);
+    const projectId = Number(match?.[1]);
+    if (!match || !Number.isSafeInteger(projectId) || projectId < 1) {
+      throw new Error("URL does not contain a valid OpenProject project ID");
+    }
+    return {
+      projectId,
+      canonicalUrl: new URL(`projects/${projectId}`, baseUrl).href,
+    };
+  }
+
+  static projectIdFromUrl(url: URL, baseUrl: URL): number {
+    return OpenProjectConnection.parseOpenProjectUrl(url.href, baseUrl)
+      .projectId;
   }
 
   static async assertUserHasAccessToProject(
     tokenStore: UserTokenStore,
     userId: string,
     urlStr: string,
+    baseUrl: URL,
   ) {
     const url = new URL(urlStr);
     const client = await tokenStore.getOpenProjectForUser(userId);
@@ -341,7 +361,7 @@ export class OpenProjectConnection
         ErrCode.ForbiddenUser,
       );
     }
-    const projectId = OpenProjectConnection.projectIdFromUrl(url);
+    const projectId = OpenProjectConnection.projectIdFromUrl(url, baseUrl);
     if (!projectId) {
       throw new ApiError(
         "URL did not contain a valid project id",
@@ -369,7 +389,7 @@ export class OpenProjectConnection
       tokenStore,
       config,
       storage,
-      getIntegrationBotForService,
+      getBotUserForService,
       isBotUserInRoom,
       timelineManager,
     }: ProvisionConnectionOpts,
@@ -384,7 +404,11 @@ export class OpenProjectConnection
       data,
       config.openProject.baseURL,
     );
-    const integrationBot = getIntegrationBotForService?.(
+    validData.url = OpenProjectConnection.parseOpenProjectUrl(
+      validData.url,
+      config.openProject.baseURL,
+    ).canonicalUrl;
+    const integrationBot = getBotUserForService?.(
       OpenProjectConnection.ServiceCategory,
     );
     if (!integrationBot || !isBotUserInRoom) {
@@ -403,7 +427,12 @@ export class OpenProjectConnection
     log.info(
       `Attempting to provisionConnection for ${roomId} ${validData.url} on behalf of ${userId}`,
     );
-    await this.assertUserHasAccessToProject(tokenStore, userId, validData.url);
+    await this.assertUserHasAccessToProject(
+      tokenStore,
+      userId,
+      validData.url,
+      config.openProject.baseURL,
+    );
     const connection = new OpenProjectConnection(
       roomId,
       as,
@@ -416,6 +445,14 @@ export class OpenProjectConnection
       config.messaging,
       timelineManager,
     );
+    await new OpenProjectGrantChecker(
+      as,
+      intent,
+      tokenStore,
+      config.openProject.baseURL,
+    ).grantConnection(roomId, {
+      url: validData.url,
+    });
     await intent.underlyingClient.sendStateEvent(
       roomId,
       OpenProjectConnection.CanonicalEventType,
@@ -424,12 +461,6 @@ export class OpenProjectConnection
     );
     log.info(
       `Created connection via provisionConnection ${connection.toString()}`,
-    );
-    await new OpenProjectGrantChecker(as, intent, tokenStore).grantConnection(
-      roomId,
-      {
-        url: validData.url,
-      },
     );
     return { connection };
   }
@@ -548,9 +579,17 @@ export class OpenProjectConnection
       "openproject",
     );
     this.botUserId = intent.userId;
-    this.grantChecker = new OpenProjectGrantChecker(as, intent, tokenStore);
+    this.grantChecker = new OpenProjectGrantChecker(
+      as,
+      intent,
+      tokenStore,
+      config.baseURL,
+    );
     this.url = new URL(state.url);
-    this.projectId = OpenProjectConnection.projectIdFromUrl(this.url);
+    this.projectId = OpenProjectConnection.projectIdFromUrl(
+      this.url,
+      config.baseURL,
+    );
     this.timelineCommandService = new OpenProjectTimelineCommandService({
       connectionId: this.connectionId,
       projectId: this.projectId,
@@ -622,6 +661,17 @@ export class OpenProjectConnection
       workPackageId,
       transition,
     );
+  }
+
+  public async onStateUpdate(stateEv: HookshotMatrixEvent<unknown>) {
+    // Check the grant against the *new* state, as the update may change the project.
+    const newState = this.validateConnectionState(stateEv.content);
+    await this.grantChecker.assertConnectionGranted(
+      this.roomId,
+      { url: newState.url },
+      stateEv.sender,
+    );
+    await super.onStateUpdate(stateEv);
   }
 
   public async onWorkPackageCreated(
@@ -918,7 +968,7 @@ export class OpenProjectConnection
   }
 
   public async migrateToNewRoom(newRoomId: string): Promise<void> {
-    await this.grantChecker.grantConnection(this.roomId, {
+    await this.grantChecker.grantConnection(newRoomId, {
       url: this.state.url,
     });
     // Copy across state

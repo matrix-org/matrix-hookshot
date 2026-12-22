@@ -15,7 +15,7 @@ import type { IBridgeStorageProvider } from "../../src/stores/StorageProvider";
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../../src/openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 import { formatWorkPackageFallback } from "../../src/openproject/Format";
 import { BASE_URL, WORK_PACKAGE } from "./WorkPackageFixtures";
 
@@ -130,9 +130,7 @@ describe("OpenProjectConnection work-package updates", () => {
       await connection.onWorkPackageCreated(createPayload(workPackage));
 
       expect(intent.sentEvents).toHaveLength(2);
-      expect(intent.sentEvents[0].content.body).toContain(
-        "added to the timeline",
-      );
+      expect(intent.sentEvents[0].content.body).toContain(workPackage.subject);
       expect(intent.sentEvents[0].content.body).not.toContain("\n");
       expect(intent.sentEvents[0].content).toMatchObject({
         body: formatWorkPackageFallback(workPackage, BASE_URL),
@@ -565,6 +563,74 @@ describe("OpenProjectConnection work-package updates", () => {
       anchorEventId: "event_0",
       lockVersion: WORK_PACKAGE.lockVersion,
     });
+    expect(storage.activityState).toEqual(
+      workPackageToCacheState(WORK_PACKAGE),
+    );
+  });
+
+  it("reports the first priority change after adding an anchor", async () => {
+    const storage = new RecordingStorage();
+    const tokenStore = {
+      getOpenProjectForUser: vi.fn().mockResolvedValue({
+        getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
+      }),
+    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
+    const { connection, intent } = createConnection(
+      storage,
+      ["work_package:updated"],
+      tokenStore,
+    );
+    const updated = {
+      ...WORK_PACKAGE,
+      lockVersion: WORK_PACKAGE.lockVersion + 1,
+      _embedded: {
+        ...WORK_PACKAGE._embedded,
+        priority: {
+          ...WORK_PACKAGE._embedded.priority,
+          id: WORK_PACKAGE._embedded.priority.id + 1,
+          name: "High",
+        },
+      },
+    };
+
+    await connection.commandTimelineAdd(
+      "@alice:example.test",
+      String(WORK_PACKAGE.id),
+    );
+    await connection.onWorkPackageUpdated(updatePayload(updated));
+
+    const activity = intent.sentEvents.find(
+      (event: { content: Record<string, unknown> }) =>
+        event.content["org.matrix.matrix-hookshot.openproject.event_kind"] ===
+        "activity",
+    );
+    expect(
+      activity?.content["org.matrix.matrix-hookshot.openproject.changes"],
+    ).toEqual(["changed the priority from **Normal** to **High**"]);
+  });
+
+  it("does not replace an existing activity baseline when adding an anchor", async () => {
+    const storage = new RecordingStorage();
+    const previous = workPackageToCacheState({
+      ...WORK_PACKAGE,
+      lockVersion: WORK_PACKAGE.lockVersion + 1,
+      subject: "Newer revision",
+    });
+    storage.activityState = previous;
+    const tokenStore = {
+      getOpenProjectForUser: vi.fn().mockResolvedValue({
+        getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
+      }),
+    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
+    const { connection } = createConnection(storage, [], tokenStore);
+
+    await connection.commandTimelineAdd(
+      "@alice:example.test",
+      String(WORK_PACKAGE.id),
+    );
+
+    expect(storage.activityState).toEqual(previous);
+    expect(storage.operations).not.toContain("set-activity");
   });
 
   it("returns successfully without sending when the package is already active", async () => {
@@ -725,6 +791,51 @@ describe("OpenProjectConnection work-package updates", () => {
       inactiveContent["org.matrix.matrix-hookshot.openproject.snapshot_id"],
     ).not.toBe(originalSnapshotId);
     expect(storage.anchorState).toBeNull();
+  });
+
+  it.each([1, "1.0.0"])(
+    "removes an anchor stored with schema version %s",
+    async (version) => {
+      const storage = new RecordingStorage();
+      const { connection, intent } = createConnection(
+        storage,
+        [],
+        undefined as never,
+        ["work_package:created"],
+      );
+      await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
+      storage.anchorState!.lastContent = {
+        ...storage.anchorState!.lastContent,
+        "org.matrix.matrix-hookshot.openproject.schema_version": version,
+      } as OpenProjectAnchorState["lastContent"];
+
+      await connection.commandTimelineRemove(String(WORK_PACKAGE.id));
+
+      expect(intent.sentEvents).toHaveLength(2);
+      expect(storage.anchorState).toBeNull();
+    },
+  );
+
+  it("rejects removal of an anchor with an unsupported schema version", async () => {
+    const storage = new RecordingStorage();
+    const { connection, intent } = createConnection(
+      storage,
+      [],
+      undefined as never,
+      ["work_package:created"],
+    );
+    await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
+    storage.anchorState!.lastContent = {
+      ...storage.anchorState!.lastContent,
+      "org.matrix.matrix-hookshot.openproject.schema_version": "2.0.0",
+    } as unknown as OpenProjectAnchorState["lastContent"];
+
+    await expect(
+      connection.commandTimelineRemove(String(WORK_PACKAGE.id)),
+    ).rejects.toThrow("Invalid stored timeline anchor");
+
+    expect(intent.sentEvents).toHaveLength(1);
+    expect(storage.anchorState).not.toBeNull();
   });
 
   it("succeeds idempotently when no active anchor exists", async () => {

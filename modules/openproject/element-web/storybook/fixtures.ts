@@ -8,7 +8,7 @@ import type {
   OpenProjectActivityContent,
   OpenProjectWorkPackageChanges,
   OpenProjectWorkPackageContent,
-} from "../src/models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
 
 const md = new markdown();
 

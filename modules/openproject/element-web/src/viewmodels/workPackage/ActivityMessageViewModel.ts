@@ -2,8 +2,11 @@ import {
   BaseViewModel,
   type ViewModel,
 } from "@element-hq/web-shared-components";
-import type { OpenProjectActivityContent } from "../../models/OpenProjectMatrixEventContent";
-import { isMatrixEventId, isMatrixRoomId } from "../../utils/identifiers";
+import type { OpenProjectActivityContent } from "@matrix-hookshot/common/openproject";
+import {
+  isMatrixEventId,
+  isMatrixRoomId,
+} from "@matrix-hookshot/common/identifiers";
 
 export type OpenProjectActivityEventContent = OpenProjectActivityContent;
 

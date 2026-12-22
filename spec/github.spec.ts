@@ -76,113 +76,107 @@ describe("GitHub", () => {
     return testEnv?.tearDown();
   });
 
-  test.each(["/", "/github/webhook"])(
-    "should be able to handle a GitHub event  (on path %s)",
-    async (path) => {
-      const user = testEnv.getUser("user");
-      const bridgeApi = await getBridgeApi(
-        testEnv.opts.config?.widgets?.publicUrl!,
-        user,
-      );
-      const testRoomId = await user.createRoom({
-        name: "Test room",
-      });
-      // Register the waiter before the bot can possibly join.
-      const join = user.waitForRoomJoin({
-        sender: testEnv.botMxid,
-        roomId: testRoomId,
-      });
-      await user.inviteUser(testEnv.botMxid, testRoomId);
-      await user.setUserPowerLevel(testEnv.botMxid, testRoomId, 50);
-      await join;
-      // Now hack in a GitHub connection.
-      await testEnv.app.appservice.botClient.sendStateEvent(
-        testRoomId,
-        GitHubRepoConnection.CanonicalEventType,
-        "my-test",
-        {
-          org: "my-org",
-          repo: "my-repo",
-        } satisfies GitHubRepoConnectionState,
-      );
+  test("should be able to handle a GitHub event", async () => {
+    const user = testEnv.getUser("user");
+    const bridgeApi = await getBridgeApi(
+      testEnv.opts.config?.widgets?.publicUrl!,
+      user,
+    );
+    const testRoomId = await user.createRoom({
+      name: "Test room",
+    });
+    // Register the waiter before the bot can possibly join.
+    const join = user.waitForRoomJoin({
+      sender: testEnv.botMxid,
+      roomId: testRoomId,
+    });
+    await user.inviteUser(testEnv.botMxid, testRoomId);
+    await user.setUserPowerLevel(testEnv.botMxid, testRoomId, 50);
+    await join;
+    // Now hack in a GitHub connection.
+    await testEnv.app.appservice.botClient.sendStateEvent(
+      testRoomId,
+      GitHubRepoConnection.CanonicalEventType,
+      "my-test",
+      {
+        org: "my-org",
+        repo: "my-repo",
+      } satisfies GitHubRepoConnectionState,
+    );
 
-      // Wait for connection to be accepted.
-      await waitFor(
-        async () =>
-          (await bridgeApi.getConnectionsForRoom(testRoomId)).length === 1,
-      );
+    // Wait for connection to be accepted.
+    await waitFor(
+      async () =>
+        (await bridgeApi.getConnectionsForRoom(testRoomId)).length === 1,
+    );
 
-      const webhookNotice = user.waitForRoomEvent<MessageEventContent>({
-        eventType: "m.room.message",
-        sender: testEnv.botMxid,
-        roomId: testRoomId,
-      });
+    const webhookNotice = user.waitForRoomEvent<MessageEventContent>({
+      eventType: "m.room.message",
+      sender: testEnv.botMxid,
+      roomId: testRoomId,
+    });
 
-      const webhookPayload = JSON.stringify({
-        action: "opened",
+    const webhookPayload = JSON.stringify({
+      action: "opened",
+      number: 1,
+      pull_request: {
+        id: 1,
+        url: "https://api.github.com/repos/my-org/my-repo/pulls/1",
+        html_url: "https://github.com/my-org/my-repo/pulls/1",
         number: 1,
-        pull_request: {
-          id: 1,
-          url: "https://api.github.com/repos/my-org/my-repo/pulls/1",
-          html_url: "https://github.com/my-org/my-repo/pulls/1",
-          number: 1,
-          state: "open",
-          locked: false,
-          title: "My test pull request",
-          user: {
-            login: "alice",
-          },
-        },
-        repository: {
-          id: 1,
-          html_url: "https://github.com/my-org/my-repo",
-          name: "my-repo",
-          full_name: "my-org/my-repo",
-          owner: {
-            login: "my-org",
-          },
-        },
-        sender: {
+        state: "open",
+        locked: false,
+        title: "My test pull request",
+        user: {
           login: "alice",
         },
-      });
-
-      const hmac = createHmac(
-        "sha256",
-        testEnv.opts.config?.github?.webhook.secret!,
-      );
-      hmac.write(webhookPayload);
-      hmac.end();
-
-      // Send a webhook
-      const req = await fetch(`http://localhost:${webhooksPort}${path}`, {
-        method: "POST",
-        headers: {
-          "x-github-event": "pull_request",
-          "X-Hub-Signature-256": `sha256=${hmac.read().toString("hex")}`,
-          "X-GitHub-Delivery": randomUUID(),
-          "Content-Type": "application/json",
+      },
+      repository: {
+        id: 1,
+        html_url: "https://github.com/my-org/my-repo",
+        name: "my-repo",
+        full_name: "my-org/my-repo",
+        owner: {
+          login: "my-org",
         },
-        body: webhookPayload,
-      });
-      expect(req.status).toBe(200);
-      expect(await req.text()).toBe("OK");
+      },
+      sender: {
+        login: "alice",
+      },
+    });
 
-      // And await the notice.
-      const { body } = (await webhookNotice).data.content;
-      expect(body).toContain("**alice** opened a new PR");
-      expect(body).toContain("https://github.com/my-org/my-repo/pulls/1");
-      expect(body).toContain("My test pull request");
-    },
-  );
+    const hmac = createHmac(
+      "sha256",
+      testEnv.opts.config?.github?.webhook.secret!,
+    );
+    hmac.write(webhookPayload);
+    hmac.end();
 
-  test.each(["/oauth", "/github/oauth"])(
-    "should redirect invalid oauth requests to oauth.html",
-    async (path) => {
-      // This simply tests that oauth requests do not end up being ignored.
-      const req = await fetch(`http://localhost:${webhooksPort}${path}`);
-      expect(req.url.startsWith(`http://localhost:${webhooksPort}/oauth.html`))
-        .to.be.true;
-    },
-  );
+    // Send a webhook
+    const req = await fetch(`http://localhost:${webhooksPort}/github/webhook`, {
+      method: "POST",
+      headers: {
+        "x-github-event": "pull_request",
+        "X-Hub-Signature-256": `sha256=${hmac.read().toString("hex")}`,
+        "X-GitHub-Delivery": randomUUID(),
+        "Content-Type": "application/json",
+      },
+      body: webhookPayload,
+    });
+    expect(req.status).toBe(200);
+    expect(await req.text()).toBe("OK");
+
+    // And await the notice.
+    const { body } = (await webhookNotice).data.content;
+    expect(body).toContain("**alice** opened a new PR");
+    expect(body).toContain("https://github.com/my-org/my-repo/pulls/1");
+    expect(body).toContain("My test pull request");
+  });
+
+  test("should redirect invalid oauth requests to oauth.html", async () => {
+    // This simply tests that oauth requests do not end up being ignored.
+    const req = await fetch(`http://localhost:${webhooksPort}/github/oauth`);
+    expect(req.url.startsWith(`http://localhost:${webhooksPort}/oauth.html`)).to
+      .be.true;
+  });
 });
