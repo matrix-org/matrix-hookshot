@@ -2,21 +2,22 @@ import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_ANCHOR_STATE_ACTIVE,
   OPENPROJECT_ANCHOR_STATE_INACTIVE,
-  OPENPROJECT_EVENT_SCHEMA_VERSION,
+  OPENPROJECT_INTEGRATION_ID,
   OPENPROJECT_UPDATE_EVENT_KIND,
-} from "../schema/OpenProjectSchema";
+} from "@matrix-hookshot/common/openproject";
 import type {
   OpenProjectActiveAnchorContent,
   OpenProjectAnchorContent,
   OpenProjectContent,
   OpenProjectInactiveAnchorContent,
   OpenProjectUpdateContent,
-} from "../models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
+import { isVersionInRange } from "@matrix-hookshot/common/version";
 import {
   isMatrixEventId,
   isMatrixRoomId,
   isMatrixUserId,
-} from "../utils/identifiers";
+} from "@matrix-hookshot/common/identifiers";
 import type { ToDeviceApi } from "@element-hq/element-web-module-api";
 import { OpenProjectProfileMonitor } from "./OpenProjectProfile";
 import type {
@@ -25,8 +26,8 @@ import type {
 } from "./OpenProjectProfile";
 
 const PROBE_TIMEOUT_MS = 10_000;
+const SUPPORTED_OPENPROJECT_SCHEMA = "^1.0.0";
 
-export const OPENPROJECT_INTEGRATION_ID = "openproject";
 export const OPENPROJECT_CAPABILITIES_PROBE_EVENT_TYPE =
   "org.matrix.matrix-hookshot.capabilities.probe";
 export const OPENPROJECT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE =
@@ -110,8 +111,10 @@ export function isOpenProjectAnchorContent(
   }
 
   return (
-    value["org.matrix.matrix-hookshot.openproject.schema_version"] ===
-      OPENPROJECT_EVENT_SCHEMA_VERSION &&
+    isVersionInRange(
+      value["org.matrix.matrix-hookshot.openproject.schema_version"],
+      SUPPORTED_OPENPROJECT_SCHEMA,
+    ) &&
     value["org.matrix.matrix-hookshot.openproject.event_kind"] ===
       OPENPROJECT_ANCHOR_EVENT_KIND &&
     hasValidWorkPackageId(
@@ -152,8 +155,10 @@ export function isOpenProjectUpdateContent(
 ): value is OpenProjectUpdateContent {
   return (
     isRecord(value) &&
-    value["org.matrix.matrix-hookshot.openproject.schema_version"] ===
-      OPENPROJECT_EVENT_SCHEMA_VERSION &&
+    isVersionInRange(
+      value["org.matrix.matrix-hookshot.openproject.schema_version"],
+      SUPPORTED_OPENPROJECT_SCHEMA,
+    ) &&
     value["org.matrix.matrix-hookshot.openproject.event_kind"] ===
       OPENPROJECT_UPDATE_EVENT_KIND &&
     hasValidWorkPackageId(

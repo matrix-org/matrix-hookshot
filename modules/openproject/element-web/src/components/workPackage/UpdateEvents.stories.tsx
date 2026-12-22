@@ -2,7 +2,7 @@ import * as React from "react";
 import { MockViewModel } from "@element-hq/web-shared-components";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { UpdateView } from "./UpdateView";
-import type { OpenProjectUpdateContent } from "../../models/OpenProjectMatrixEventContent";
+import type { OpenProjectUpdateContent } from "@matrix-hookshot/common/openproject";
 import {
   UpdateMessageViewModel,
   type UpdateViewSnapshot,
@@ -14,7 +14,7 @@ const updateBase = {
     ...minimalWorkPackage,
     subject: "Add project overview",
   },
-  "org.matrix.matrix-hookshot.openproject.schema_version": 1,
+  "org.matrix.matrix-hookshot.openproject.schema_version": "1.0.0",
   "org.matrix.matrix-hookshot.openproject.event_kind": "update",
 } as const;
 

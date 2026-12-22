@@ -8,7 +8,7 @@ import {
   OpenProjectConnection,
   OpenProjectConnectionState,
 } from "../src/Connections/OpenProjectConnection";
-import { OPENPROJECT_ANCHOR_EVENT_KIND } from "../src/openproject/Schema";
+import { OPENPROJECT_ANCHOR_EVENT_KIND } from "@matrix-hookshot/common/openproject";
 
 const OPEN_PROJECT_PAYLOAD = {
   action: "work_package:created",

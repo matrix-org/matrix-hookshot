@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ActionsView } from "../src/components/workPackage/ActionsView";
 import { LinkView } from "../src/components/workPackage/LinkView";
 import { UpdateView } from "../src/components/workPackage/UpdateView";
-import type { OpenProjectUpdateContent } from "../src/models/OpenProjectMatrixEventContent";
+import type { OpenProjectUpdateContent } from "@matrix-hookshot/common/openproject";
 import { createDetailsSnapshot } from "../src/viewmodels/workPackage/DetailsSnapshot";
 import { UpdateMessageViewModel } from "../src/viewmodels/workPackage/UpdateMessageViewModel";
 import { PROJECT, WORK_PACKAGE } from "./fixtures/WorkPackageFixtures";
@@ -100,7 +100,7 @@ describe("OpenProject update renderer", () => {
         "assigned **Alice**",
         "updated the subject",
       ],
-      "org.matrix.matrix-hookshot.openproject.schema_version": 1,
+      "org.matrix.matrix-hookshot.openproject.schema_version": "1.0.0",
       "org.matrix.matrix-hookshot.openproject.event_kind": "update",
     } satisfies OpenProjectUpdateContent;
     const snapshot = new UpdateMessageViewModel(data).getSnapshot();

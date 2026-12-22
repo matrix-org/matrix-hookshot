@@ -7,7 +7,7 @@ import { randomBytes } from "crypto";
 import { DefaultDisallowedIpRanges } from "matrix-appservice-bridge";
 
 const serverName = "example.com";
-const hookshotWebhooksUrl = "https://example.com";
+const hookshotWebhooksUrl = "https://hookshot.example.com";
 
 export const DefaultConfigRoot: BridgeConfigRoot = {
   bridge: {
@@ -71,7 +71,7 @@ export const DefaultConfigRoot: BridgeConfigRoot = {
     oauth: {
       client_id: "foo",
       client_secret: "bar",
-      redirect_uri: `${hookshotWebhooksUrl}/oauth/`,
+      redirect_uri: `${hookshotWebhooksUrl}/github/oauth/`,
     },
     webhook: {
       secret: "secrettoken",
@@ -92,7 +92,7 @@ export const DefaultConfigRoot: BridgeConfigRoot = {
     },
     webhook: {
       secret: "secrettoken",
-      publicUrl: `${hookshotWebhooksUrl}/hookshot/`,
+      publicUrl: `${hookshotWebhooksUrl}/gitlab/webhook`,
     },
     userIdPrefix: "_gitlab_",
   },
@@ -103,7 +103,7 @@ export const DefaultConfigRoot: BridgeConfigRoot = {
     oauth: {
       client_id: "foo",
       client_secret: "bar",
-      redirect_uri: `${hookshotWebhooksUrl}/oauth/`,
+      redirect_uri: `${hookshotWebhooksUrl}/jira/oauth/`,
     },
   },
   openProject: {
@@ -114,7 +114,7 @@ export const DefaultConfigRoot: BridgeConfigRoot = {
     oauth: {
       clientId: "foo",
       clientSecret: "bar",
-      redirectUri: `${hookshotWebhooksUrl}/oauth/`,
+      redirectUri: `${hookshotWebhooksUrl}/openproject/oauth/`,
     },
   },
   generic: {
@@ -129,7 +129,7 @@ export const DefaultConfigRoot: BridgeConfigRoot = {
     payloadSizeLimit: "1mb",
   },
   figma: {
-    publicUrl: `${hookshotWebhooksUrl}/hookshot/`,
+    publicUrl: `${hookshotWebhooksUrl}/figma/webhook`,
     instances: {
       "your-instance": {
         teamId: "your-team-id",

@@ -7,7 +7,7 @@ This bridge requires a [GitHub App](https://github.com/settings/apps/new). You w
 ### Webhook
 
 <section class="notice">
-Previously Hookshot supported <code>/</code> as the public path for webhook delivery. This path is now deprecated and <code>/github/webhook</code> should be used wherever possible.
+Previously Hookshot supported <code>/</code> as the public path for webhook delivery. This path has been removed and <code>/github/webhook</code> should be used wherever possible.
 </section>
 
 The **Webhook URL** should point to the public address of your hookshot instance, at the `/github/webhook` path.
@@ -67,7 +67,7 @@ github:
   oauth:
     client_id: foo
     client_secret: bar
-    redirect_uri: https://example.com/oauth/
+    redirect_uri: https://example.com/github/oauth/
   defaultOptions:
     showIssueRoomLink: false
 ```
@@ -82,7 +82,7 @@ Docker users should store this file alongside `config.yml` and provide the path 
 The `webhook` section takes a secret, which is **Webhook secret** on the GitHub App page.
 
 The `oauth` section should include both the **Client ID** and **Client Secret** on the GitHub App page.
-The `redirect_uri` value must be the **public** path to `/oauth` on the webhooks path. E.g. if your load balancer
+The `redirect_uri` value must be the **public** path to `/github/oauth` on the webhooks path. E.g. if your load balancer
 points `https://example.com/hookshot` to the bridge `webhooks` listener, you should use the path `https://example.com/hookshot/oauth`.
 This value MUST exactly match the **Callback URL** on the GitHub App page.
 

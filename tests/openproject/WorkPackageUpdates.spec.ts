@@ -15,7 +15,7 @@ import type { IBridgeStorageProvider } from "../../src/stores/StorageProvider";
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../../src/openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 import { formatWorkPackageFallback } from "../../src/openproject/Format";
 import { BASE_URL, WORK_PACKAGE } from "./WorkPackageFixtures";
 
@@ -708,6 +708,51 @@ describe("OpenProjectConnection work-package updates", () => {
       inactiveContent["org.matrix.matrix-hookshot.openproject.snapshot_id"],
     ).not.toBe(originalSnapshotId);
     expect(storage.anchorState).toBeNull();
+  });
+
+  it.each([1, "1.0.0"])(
+    "removes an anchor stored with schema version %s",
+    async (version) => {
+      const storage = new RecordingStorage();
+      const { connection, intent } = createConnection(
+        storage,
+        [],
+        undefined as never,
+        ["work_package:created"],
+      );
+      await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
+      storage.anchorState!.lastContent = {
+        ...storage.anchorState!.lastContent,
+        "org.matrix.matrix-hookshot.openproject.schema_version": version,
+      } as OpenProjectAnchorState["lastContent"];
+
+      await connection.commandTimelineRemove(String(WORK_PACKAGE.id));
+
+      expect(intent.sentEvents).toHaveLength(2);
+      expect(storage.anchorState).toBeNull();
+    },
+  );
+
+  it("rejects removal of an anchor with an unsupported schema version", async () => {
+    const storage = new RecordingStorage();
+    const { connection, intent } = createConnection(
+      storage,
+      [],
+      undefined as never,
+      ["work_package:created"],
+    );
+    await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
+    storage.anchorState!.lastContent = {
+      ...storage.anchorState!.lastContent,
+      "org.matrix.matrix-hookshot.openproject.schema_version": "2.0.0",
+    } as unknown as OpenProjectAnchorState["lastContent"];
+
+    await expect(
+      connection.commandTimelineRemove(String(WORK_PACKAGE.id)),
+    ).rejects.toThrow("Invalid stored timeline anchor");
+
+    expect(intent.sentEvents).toHaveLength(1);
+    expect(storage.anchorState).not.toBeNull();
   });
 
   it("succeeds idempotently when no active anchor exists", async () => {

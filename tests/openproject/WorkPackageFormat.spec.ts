@@ -17,7 +17,7 @@ import {
   OPENPROJECT_ANCHOR_STATE_INACTIVE,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
   OPENPROJECT_UPDATE_EVENT_KIND,
-} from "../../src/openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 import { BASE_URL, WORK_PACKAGE } from "./WorkPackageFixtures";
 
 type WorkPackageChanges = {
@@ -122,8 +122,7 @@ describe("OpenProject Matrix formatter", () => {
       }),
     ).toEqual({
       ...formatWorkPackageForMatrix(WORK_PACKAGE, BASE_URL),
-      "org.matrix.matrix-hookshot.openproject.schema_version":
-        OPENPROJECT_EVENT_SCHEMA_VERSION,
+      "org.matrix.matrix-hookshot.openproject.schema_version": "1.0.0",
       "org.matrix.matrix-hookshot.openproject.event_kind":
         OPENPROJECT_ANCHOR_EVENT_KIND,
       "org.matrix.matrix-hookshot.openproject.anchor_state":

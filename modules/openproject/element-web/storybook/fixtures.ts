@@ -6,7 +6,7 @@ import type {
   OpenProjectStatus,
   OpenProjectWorkPackageChanges,
   OpenProjectWorkPackageContent,
-} from "../src/models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
 
 export const author: OpenProjectPerson = {
   name: "Ada Lovelace",
