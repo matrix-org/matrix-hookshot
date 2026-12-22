@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import * as React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@vector-im/compound-web";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -152,21 +152,25 @@ describe("OpenProject marked anchor path", () => {
     });
   });
 
-  it("renders the probe result and an unavailable state with retry", async () => {
+  it("retries a failed probe when the retry button is clicked", async () => {
     const { registerMessageRenderer, toDevice, load } =
       createModuleRegistration();
     await load();
-    const [, render] = registerMessageRenderer.mock.calls[0];
-    const rendered = render({ mxEvent: createMarkedAnchorEvent() });
-    toDevice.failOnSendCall(2, new Error("Timed out"));
+    const [, renderMessage] = registerMessageRenderer.mock.calls[0];
+    const rendered = renderMessage({ mxEvent: createMarkedAnchorEvent() });
+    toDevice.failOnSendCall(1, new Error("Timed out"));
     const vm = new AnchorMessageViewModel(rendered.props);
-    const markup = () =>
-      renderToStaticMarkup(
-        withTooltipProvider(React.createElement(AnchorView, { vm })),
-      );
+    const view = render(
+      withTooltipProvider(React.createElement(AnchorView, { vm })),
+    );
 
-    expect(markup()).toContain("Checking OpenProject connection...");
-    const requestId = toDevice.sentMessages[0].content.request_id as string;
+    const retry = await screen.findByRole("button", {
+      name: "OpenProject connection unavailable. Click to retry.",
+    });
+    fireEvent.click(retry);
+    expect(toDevice.sendMessage).toHaveBeenCalledTimes(2);
+
+    const requestId = toDevice.sentMessages[1].content.request_id as string;
     toDevice.deliver(OPENPROJECT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE, {
       type: OPENPROJECT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
       sender: botUserId,
@@ -177,17 +181,12 @@ describe("OpenProject marked anchor path", () => {
         result: "ok",
       },
     });
-    await vi.waitFor(() => {
-      expect(markup()).toContain("OpenProject connection verified.");
-    });
-
-    vm.retry();
-    await vi.waitFor(() => {
-      expect(markup()).toContain(
-        "OpenProject connection unavailable. Click to retry.",
-      );
-    });
-    expect(toDevice.sendMessage).toHaveBeenCalledTimes(2);
+    expect(
+      await screen.findByRole("button", {
+        name: "OpenProject connection verified.",
+      }),
+    ).toBeTruthy();
+    view.unmount();
     vm.dispose();
   });
 
