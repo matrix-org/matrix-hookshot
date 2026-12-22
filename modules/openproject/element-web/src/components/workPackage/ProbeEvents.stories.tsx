@@ -75,6 +75,12 @@ export const NotConnected: Story = {
   ),
 };
 
+export const NotActive: Story = {
+  render: () => (
+    <ProbeEventStory probe={{ kind: "result", result: "not_active" }} />
+  ),
+};
+
 export const NotAuthorized: Story = {
   render: () => (
     <ProbeEventStory probe={{ kind: "result", result: "not_authorized" }} />

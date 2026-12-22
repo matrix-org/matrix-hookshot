@@ -190,6 +190,42 @@ describe("OpenProject marked anchor path", () => {
     vm.dispose();
   });
 
+  it("shows the inactive anchor view when the probe reports not active", async () => {
+    const { registerMessageRenderer, toDevice, load } =
+      createModuleRegistration();
+    await load();
+    const [, renderMessage] = registerMessageRenderer.mock.calls[0];
+    const rendered = renderMessage({ mxEvent: createMarkedAnchorEvent() });
+    const vm = new AnchorMessageViewModel(rendered.props);
+    const view = render(
+      withTooltipProvider(React.createElement(AnchorView, { vm })),
+    );
+    const requestId = toDevice.sentMessages[0].content.request_id as string;
+
+    toDevice.deliver(OPENPROJECT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE, {
+      type: OPENPROJECT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
+      sender: botUserId,
+      content: {
+        v: 1,
+        request_id: requestId,
+        integration_id: "openproject",
+        result: "not_active",
+      },
+    });
+
+    expect(
+      await screen.findByText(/This card is no longer being updated/),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Demo project · #50" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("This is a task")).toBeNull();
+    expect(screen.queryByRole("link", { name: "View package" })).toBeNull();
+    expect(vm.getSnapshot()?.anchor.state).toBe("active");
+    view.unmount();
+    vm.dispose();
+  });
+
   it("does not probe a marked card from another sender", async () => {
     const { registerMessageRenderer, toDevice, load } =
       createModuleRegistration();

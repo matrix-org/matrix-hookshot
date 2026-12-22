@@ -38,6 +38,7 @@ export type OpenProjectProbeResult =
   | "ok"
   | "not_connected"
   | "not_authorized"
+  | "not_active"
   | "unavailable";
 
 export interface OpenProjectAnchor {
@@ -175,6 +176,7 @@ export function isOpenProjectProbeResponse(
     (value.result === "ok" ||
       value.result === "not_connected" ||
       value.result === "not_authorized" ||
+      value.result === "not_active" ||
       value.result === "unavailable") &&
     (value.connection === undefined ||
       value.connection === "connected" ||

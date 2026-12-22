@@ -15,8 +15,12 @@ export function AnchorView({ vm }: { vm: AnchorViewModel }) {
   }
 
   const { details, anchor } = snapshot;
+  const inactive =
+    anchor?.state === "inactive" ||
+    (snapshot.probe.kind === "result" &&
+      snapshot.probe.result === "not_active");
 
-  if (anchor?.state === "inactive") {
+  if (inactive) {
     return (
       <div className={styles.card}>
         <div className={styles.detailsRow}>
