@@ -18,10 +18,21 @@ export const HOOKSHOT_INTEGRATION_IDS = ["openproject"] as const;
 /** Identifies the integration that owns an event and selects its bot. */
 export type HookshotIntegrationId = (typeof HOOKSHOT_INTEGRATION_IDS)[number];
 
+/**
+ * Result of an OpenProject capability probe.
+ *
+ * `ok` means the user has a connected OpenProject account.
+ * `not_connected` means no OpenProject account is connected.
+ * `not_authorized` means the probe could not be authorized.
+ * `not_active` means Hookshot has no matching active anchor record. This may
+ * change if the record is restored.
+ * `unavailable` means the probe could not be completed. It can be retried.
+ */
 export type HookshotProbeResult =
   | "ok"
   | "not_connected"
   | "not_authorized"
+  | "not_active"
   | "unavailable";
 
 export interface HookshotCapabilitiesProbeRequest {
@@ -168,6 +179,7 @@ export function isHookshotCapabilitiesProbeResponse(
     (value.result === "ok" ||
       value.result === "not_connected" ||
       value.result === "not_authorized" ||
+      value.result === "not_active" ||
       value.result === "unavailable") &&
     (connection === undefined ||
       connection === "connected" ||

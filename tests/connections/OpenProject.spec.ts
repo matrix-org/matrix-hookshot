@@ -491,7 +491,7 @@ describe("OpenProjectConnection", () => {
       expect(storage.deleteOpenProjectAnchorStates).toHaveBeenCalledOnce(),
     );
     await expect(probe(request, context)).resolves.toEqual({
-      result: "not_authorized",
+      result: "not_active",
     });
     expect(getOpenProjectAnchorState).toHaveBeenCalledTimes(1);
 
@@ -502,7 +502,7 @@ describe("OpenProjectConnection", () => {
     );
     expect(manager.getConnectionsForOpenProject(1)).toEqual([]);
     await expect(probe(request, context)).resolves.toEqual({
-      result: "not_authorized",
+      result: "not_active",
     });
   });
 

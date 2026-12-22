@@ -9,6 +9,7 @@ import type {
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_ANCHOR_STATE_ACTIVE,
+  OPENPROJECT_ANCHOR_STATE_INACTIVE,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
 } from "./openproject/Schema";
 import type { OpenProjectAnchorState } from "./openproject/State";
@@ -80,31 +81,31 @@ function getOpenProjectWorkPackageId(content: unknown): number | undefined {
     : undefined;
 }
 
-function isCurrentActiveAnchor(
+type StoredAnchorStatus = "current" | "not_active" | "invalid";
+
+function getStoredAnchorStatus(
   state: OpenProjectAnchorState | null,
   eventId: string,
   projectId: number,
   workPackageId: number,
-): boolean {
-  if (
-    !state ||
-    state.anchorEventId !== eventId ||
-    !isRecord(state.lastContent)
-  ) {
-    return false;
+): StoredAnchorStatus {
+  if (state === null) {
+    return "not_active";
   }
-  const project =
-    state.lastContent["org.matrix.matrix-hookshot.openproject.project"];
-  const workPackage =
-    state.lastContent["org.matrix.matrix-hookshot.openproject.work_package"];
-  return (
-    state.lastContent["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
-      OPENPROJECT_ANCHOR_STATE_ACTIVE &&
-    isRecord(project) &&
-    project.id === projectId &&
-    isRecord(workPackage) &&
-    workPackage.id === workPackageId
-  );
+  if (
+    !isRecord(state) ||
+    typeof state.anchorEventId !== "string" ||
+    !state.anchorEventId.startsWith("$") ||
+    state.anchorEventId.length < 2 ||
+    !isRecord(state.lastContent) ||
+    state.lastContent["org.matrix.matrix-hookshot.openproject.anchor_state"] !==
+      OPENPROJECT_ANCHOR_STATE_ACTIVE ||
+    getOpenProjectProjectId(state.lastContent) !== projectId ||
+    getOpenProjectWorkPackageId(state.lastContent) !== workPackageId
+  ) {
+    return "invalid";
+  }
+  return state.anchorEventId === eventId ? "current" : "not_active";
 }
 
 function isValidAnchor(
@@ -116,8 +117,10 @@ function isValidAnchor(
     (event.room_id === undefined || event.room_id === request.room_id) &&
     event.sender === context.recipientBotUserId &&
     isRecord(event.content) &&
-    event.content["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
-      OPENPROJECT_ANCHOR_STATE_ACTIVE &&
+    (event.content["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
+      OPENPROJECT_ANCHOR_STATE_ACTIVE ||
+      event.content["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
+        OPENPROJECT_ANCHOR_STATE_INACTIVE) &&
     isVersionedHookshotAnchorEventContent(
       event.content,
       request.integration_id,
@@ -145,6 +148,7 @@ export function createAuthenticatedProbeHandler(
       return { result: "unavailable" as const };
     }
 
+    // Fetch the event as the selected bot and check that it sent the anchor.
     let anchor: AnchorEvent;
     try {
       anchor = await services.getAnchorEvent(
@@ -166,43 +170,7 @@ export function createAuthenticatedProbeHandler(
       return { result: "not_authorized" as const };
     }
 
-    const connections = services
-      .getOpenProjectConnections(projectId)
-      .filter(
-        (candidate) =>
-          candidate.roomId === request.room_id &&
-          candidate.botUserId === context.recipientBotUserId,
-      );
-    if (connections.length === 0) {
-      return { result: "not_authorized" as const };
-    }
-
-    let hasCurrentAnchor = false;
-    try {
-      for (const connection of connections) {
-        const activeAnchor = await services.getOpenProjectAnchorState(
-          connection.connectionId,
-          workPackageId,
-        );
-        if (
-          isCurrentActiveAnchor(
-            activeAnchor,
-            request.anchor_event_id,
-            projectId,
-            workPackageId,
-          )
-        ) {
-          hasCurrentAnchor = true;
-          break;
-        }
-      }
-    } catch {
-      return { result: "not_authorized" as const };
-    }
-    if (!hasCurrentAnchor) {
-      return { result: "not_authorized" as const };
-    }
-
+    // Check room access before revealing whether the anchor is active.
     try {
       await services.assertRoomReadAccess(
         context.sender,
@@ -213,6 +181,51 @@ export function createAuthenticatedProbeHandler(
       return { result: "not_authorized" as const };
     }
 
+    if (
+      isRecord(anchor.content) &&
+      anchor.content["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
+        OPENPROJECT_ANCHOR_STATE_INACTIVE
+    ) {
+      return { result: "not_active" as const };
+    }
+
+    // Look for a current anchor in this room for the selected bot.
+    // Keep an invalid result unless another connection has a matching anchor.
+    let anchorStatus: StoredAnchorStatus = "not_active";
+    try {
+      for (const connection of services.getOpenProjectConnections(projectId)) {
+        if (
+          connection.roomId !== request.room_id ||
+          connection.botUserId !== context.recipientBotUserId
+        ) {
+          continue;
+        }
+        const activeAnchor = await services.getOpenProjectAnchorState(
+          connection.connectionId,
+          workPackageId,
+        );
+        const status = getStoredAnchorStatus(
+          activeAnchor,
+          request.anchor_event_id,
+          projectId,
+          workPackageId,
+        );
+        if (status === "current") {
+          anchorStatus = status;
+          break;
+        }
+        if (status === "invalid") anchorStatus = status;
+      }
+    } catch {
+      return { result: "unavailable" as const };
+    }
+    if (anchorStatus !== "current") {
+      return {
+        result: anchorStatus === "invalid" ? "unavailable" : "not_active",
+      };
+    }
+
+    // Only check the user's OpenProject account for a current anchor.
     let openProjectClient: unknown | null;
     try {
       openProjectClient = await services.getOpenProjectForUser(context.sender);

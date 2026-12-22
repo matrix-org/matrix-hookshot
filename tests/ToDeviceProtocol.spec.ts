@@ -153,7 +153,7 @@ describe("Hookshot Step 0 to-device protocol", () => {
       expect(isHookshotCapabilitiesProbeResponse(validResponse)).toBe(true);
     });
 
-    it.each(["not_connected", "not_authorized", "unavailable"])(
+    it.each(["not_connected", "not_authorized", "not_active", "unavailable"])(
       "accepts a safe %s result",
       (result) => {
         expect(
