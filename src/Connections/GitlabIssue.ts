@@ -59,10 +59,16 @@ export class GitLabIssueConnection
     return `Author: ${authorName} | State: ${state === "closed" ? "closed" : "open"}`;
   }
 
+  /**
+   * The grant key covers the full project path. Grants previously keyed only on the
+   * top-level namespace (`projects[0]`) are deliberately not honoured, as they cannot
+   * distinguish between projects in the same namespace. Rooms created by the bridge
+   * are re-granted via the fallback, as their state was sent by the bridge.
+   */
   private static grantKey(state: GitLabIssueConnectionState) {
     return {
       instance: state.instance,
-      project: state.projects[0],
+      project: state.projects.join("/"),
       issue: state.iid.toString(),
     };
   }
@@ -138,11 +144,10 @@ export class GitLabIssueConnection
         },
       ],
     });
-    await new GrantChecker(as.botIntent, "gitlab").grantConnection(roomId, {
-      instance: state.instance,
-      project: state.projects[0].toString(),
-      issue: state.iid.toString(),
-    });
+    await new GrantChecker(as.botIntent, "gitlab").grantConnection(
+      roomId,
+      GitLabIssueConnection.grantKey(state),
+    );
 
     return new GitLabIssueConnection(
       roomId,

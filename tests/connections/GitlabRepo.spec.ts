@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { Appservice } from "matrix-bot-sdk";
 import { createMessageQueue } from "../../src/messageQueue";
 import { UserTokenStore } from "../../src/tokens/UserTokenStore";
 import { AppserviceMock } from "../utils/AppserviceMock";
@@ -10,6 +11,8 @@ import {
 import { BridgeConfigGitLab } from "../../src/config/sections/Gitlab";
 import { IBridgeStorageProvider } from "../../src/stores/StorageProvider";
 import { IntentMock } from "../utils/IntentMock";
+import { GitLabGrantChecker } from "../../src/gitlab/GrantChecker";
+import { GrantRejectedError } from "../../src/grants/GrantCheck";
 import {
   IGitlabMergeRequest,
   IGitlabProject,
@@ -106,7 +109,11 @@ const COMMENT_DEBOUNCE_MS = 25;
 function createConnection(
   state: Partial<GitLabRepoConnectionState> = {},
   isExistingState = false,
-): { connection: GitLabRepoConnection; intent: IntentMock } {
+): {
+  connection: GitLabRepoConnection;
+  intent: IntentMock;
+  as: AppserviceMock;
+} {
   const mq = createMessageQueue();
   mq.subscribe("*");
   const as = AppserviceMock.create();
@@ -137,7 +144,7 @@ function createConnection(
     } as unknown as IBridgeStorageProvider,
     DefaultConfig.messaging,
   );
-  return { connection, intent };
+  return { connection, intent, as };
 }
 
 async function waitForDebouncing(): Promise<void> {
@@ -829,5 +836,66 @@ describe("GitLabRepoConnection", () => {
         0,
       );
     });
+  });
+});
+
+describe("GitLabRepoConnection grants", () => {
+  const OTHER_USER = "@bob:example.test";
+
+  function grantChecker(as: AppserviceMock) {
+    return new GitLabGrantChecker(
+      as as unknown as Appservice,
+      {} as BridgeConfigGitLab,
+      {} as UserTokenStore,
+    );
+  }
+
+  function stateEvent(content: Record<string, unknown>) {
+    return {
+      content,
+      event_id: "$state",
+      origin_server_ts: 0,
+      sender: OTHER_USER,
+      state_key: "state_key",
+      type: GitLabRepoConnection.CanonicalEventType,
+    };
+  }
+
+  it("will reject a connection without a grant", async () => {
+    const { connection } = createConnection();
+    await expect(connection.ensureGrant(OTHER_USER)).rejects.toBeInstanceOf(
+      GrantRejectedError,
+    );
+  });
+
+  it("will accept a connection with a grant", async () => {
+    const { connection, as } = createConnection();
+    await grantChecker(as).grantConnection(ROOM_ID, {
+      instance: "bar",
+      path: "foo",
+    });
+    await connection.ensureGrant(OTHER_USER);
+  });
+
+  it("checks the grant when a state update changes the project", async () => {
+    const { connection, as } = createConnection();
+    await grantChecker(as).grantConnection(ROOM_ID, {
+      instance: "bar",
+      path: "foo",
+    });
+    await expect(
+      connection.onStateUpdate(
+        stateEvent({ instance: "bar", path: "other/project" }),
+      ),
+    ).rejects.toBeInstanceOf(GrantRejectedError);
+    expect(connection.path).toBe("foo");
+  });
+
+  it("does not allow the provisioner to change the project", async () => {
+    const { connection } = createConnection();
+    await expect(
+      connection.provisionerUpdateConfig(OTHER_USER, { path: "other/project" }),
+    ).rejects.toMatchObject({ errcode: ErrCode.UnsupportedOperation });
+    expect(connection.path).toBe("foo");
   });
 });

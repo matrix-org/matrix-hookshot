@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ActionsView } from "../src/components/workPackage/ActionsView";
 import { LinkView } from "../src/components/workPackage/LinkView";
 import { ActivityView } from "../src/components/workPackage/ActivityView";
-import type { OpenProjectActivityContent } from "../src/models/OpenProjectMatrixEventContent";
+import type { OpenProjectActivityContent } from "@matrix-hookshot/common/openproject";
 import { createDetailsSnapshot } from "../src/viewmodels/workPackage/DetailsSnapshot";
 import { ActivityMessageViewModel } from "../src/viewmodels/workPackage/ActivityMessageViewModel";
 import { PROJECT, WORK_PACKAGE } from "./fixtures/WorkPackageFixtures";
