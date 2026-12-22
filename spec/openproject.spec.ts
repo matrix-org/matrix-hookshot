@@ -634,7 +634,7 @@ describe("OpenProject", () => {
       eventType: "m.room.message",
       sender: testEnv.botMxid,
       roomId: activeRoomId,
-      body: `Work package [50](${workPackageUrl}): "test 133" — added to the timeline`,
+      body: `Work package [50](${workPackageUrl}): "test 133"`,
     });
     const createdActivityWaiter = user.waitForRoomEvent<MessageEventContent>({
       eventType: "m.room.message",
@@ -728,7 +728,7 @@ describe("OpenProject", () => {
       eventType: "m.room.message",
       sender: testEnv.botMxid,
       roomId: activeRoomId,
-      body: `Work package [50](${workPackageUrl}): "updated test 133" — removed from the timeline`,
+      body: `* Work package [50](${workPackageUrl}): "updated test 133" — This card is no longer being updated.`,
     });
     await user.sendText(activeRoomId, "!openproject timeline remove 50");
     await removedAnchorWaiter;
@@ -781,7 +781,7 @@ describe("OpenProject", () => {
       eventType: "m.room.message",
       sender: testEnv.botMxid,
       roomId: activeRoomId,
-      body: `Work package [50](${workPackageUrl}): "re-added test 133" — added to the timeline`,
+      body: `Work package [50](${workPackageUrl}): "re-added test 133"`,
     });
     const reAddedActivityWaiter = user.waitForRoomEvent<MessageEventContent>({
       eventType: "m.room.message",
