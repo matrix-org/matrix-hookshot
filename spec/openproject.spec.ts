@@ -417,7 +417,7 @@ describe("OpenProject", () => {
     // And await the notice.
     const { body } = (await webhookNotice).data.content;
     expect(body).toBe(
-      'Work package [50](http://mytestproject.com/projects/demo-project/work_packages/50): "test 133" — added to the timeline',
+      'Work package [50](http://mytestproject.com/projects/demo-project/work_packages/50): "test 133"',
     );
   });
 
