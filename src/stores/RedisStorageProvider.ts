@@ -1,3 +1,4 @@
+import type { GitHubThread } from "../github/Threads";
 import { IssuesGetResponseData } from "../github/Types";
 import { Redis, default as redis } from "ioredis";
 import { Logger } from "matrix-appservice-bridge";
@@ -266,6 +267,21 @@ export class RedisStorageProvider
 
   public async setStoredTempFile(key: string, value: string) {
     await this.redis.set(STORED_FILES_KEY + key, value);
+  }
+
+  public async getGitHubThread(key: string): Promise<GitHubThread | null> {
+    const value = await this.redis.get("gh.thread:" + key);
+    return value === null ? null : JSON.parse(value);
+  }
+
+  public async setGitHubThread(key: string, value: GitHubThread) {
+    // Keep active threads across restarts, retire abandoned mappings after a year.
+    await this.redis.set(
+      "gh.thread:" + key,
+      JSON.stringify(value),
+      "EX",
+      365 * 24 * 60 * 60,
+    );
   }
 
   public async getGitlabDiscussionThreads(

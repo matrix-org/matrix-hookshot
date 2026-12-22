@@ -1,3 +1,4 @@
+import type { GitHubThread } from "../github/Threads";
 import { MemoryStorageProvider as MSP } from "matrix-bot-sdk";
 import { IBridgeStorageProvider, MAX_FEED_ITEMS } from "./StorageProvider";
 import { IssuesGetResponseData } from "../github/Types";
@@ -10,6 +11,18 @@ export class MemoryStorageProvider
   extends MSP
   implements IBridgeStorageProvider
 {
+  private readonly githubThreads = new QuickLRU<string, GitHubThread>({
+    maxSize: 1024,
+  });
+
+  public async getGitHubThread(key: string) {
+    return structuredClone(this.githubThreads.get(key) ?? null);
+  }
+
+  public async setGitHubThread(key: string, value: GitHubThread) {
+    this.githubThreads.set(key, structuredClone(value));
+  }
+
   private issues: Map<string, IssuesGetResponseData> = new Map();
   private issuesLastComment: Map<string, string> = new Map();
   private reviewData: Map<string, string> = new Map();
