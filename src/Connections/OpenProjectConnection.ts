@@ -9,7 +9,6 @@ import {
 import {
   Appservice,
   Intent,
-  MatrixError,
   MatrixEvent,
   MessageEventContent,
   StateEvent,
@@ -162,10 +161,6 @@ function validateOpenProjectConnectionState(
     );
   }
   return { url, commandPrefix, events, anchors, priority, showUrlPreviews };
-}
-
-function isMissingAnchorError(error: unknown): error is MatrixError {
-  return error instanceof MatrixError && error.errcode === "M_NOT_FOUND";
 }
 
 function parseWorkPackageId(argument: string): number {
@@ -575,6 +570,30 @@ export class OpenProjectConnection
     );
   }
 
+  private async replaceTimelineAnchor(
+    workPackage: OpenProjectWebhookPayloadWorkPackage["work_package"],
+    anchor: OpenProjectAnchorState,
+  ): Promise<void> {
+    const replacement = formatWorkPackageAnchorReplacement(
+      anchor.anchorEventId,
+      workPackage,
+      this.config.baseURL,
+      { snapshotId: randomUUID() },
+    );
+    // A send error does not prove the anchor is missing. A later webhook can
+    // try again, but there is no automatic retry.
+    await this.sendEvent(replacement.body, replacement, { inline: false });
+    await this.storage.setOpenProjectAnchorState(
+      this.connectionId,
+      workPackage.id,
+      {
+        anchorEventId: anchor.anchorEventId,
+        lockVersion: workPackage.lockVersion,
+        lastContent: replacement["m.new_content"],
+      },
+    );
+  }
+
   public async onStateUpdate(stateEv: HookshotMatrixEvent<unknown>) {
     // Check the grant against the *new* state, as the update may change the project.
     const newState = this.validateConnectionState(stateEv.content);
@@ -603,24 +622,7 @@ export class OpenProjectConnection
         if (!existing && this.state.anchors.includes("work_package:created")) {
           await this.createTimelineAnchor(workPackage);
         } else if (existing && workPackage.lockVersion > existing.lockVersion) {
-          const replacement = formatWorkPackageAnchorReplacement(
-            existing.anchorEventId,
-            workPackage,
-            this.config.baseURL,
-            { snapshotId: randomUUID() },
-          );
-          await this.sendEvent(replacement.body, replacement, {
-            inline: false,
-          });
-          await this.storage.setOpenProjectAnchorState(
-            this.connectionId,
-            workPackage.id,
-            {
-              anchorEventId: existing.anchorEventId,
-              lockVersion: workPackage.lockVersion,
-              lastContent: replacement["m.new_content"],
-            },
-          );
+          await this.replaceTimelineAnchor(workPackage, existing);
         }
       });
     } catch (error) {
@@ -671,39 +673,7 @@ export class OpenProjectConnection
           return;
         }
 
-        const replacement = formatWorkPackageAnchorReplacement(
-          activeAnchor.anchorEventId,
-          workPackage,
-          this.config.baseURL,
-          { snapshotId: randomUUID() },
-        );
-        try {
-          await this.sendEvent(replacement.body, replacement, {
-            inline: false,
-          });
-        } catch (error) {
-          if (!isMissingAnchorError(error)) {
-            throw error;
-          }
-          await this.storage.deleteOpenProjectAnchorState(
-            this.connectionId,
-            workPackage.id,
-          );
-          log.info(
-            `Removing missing OpenProject anchor ${activeAnchor.anchorEventId} for ${this.connectionId}/${workPackage.id}`,
-          );
-          return;
-        }
-
-        await this.storage.setOpenProjectAnchorState(
-          this.connectionId,
-          workPackage.id,
-          {
-            anchorEventId: activeAnchor.anchorEventId,
-            lockVersion: workPackage.lockVersion,
-            lastContent: replacement["m.new_content"],
-          },
-        );
+        await this.replaceTimelineAnchor(workPackage, activeAnchor);
       });
     } catch (error) {
       log.warn(

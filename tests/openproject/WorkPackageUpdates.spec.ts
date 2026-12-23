@@ -421,58 +421,114 @@ describe("OpenProjectConnection work-package updates", () => {
     expect(storage.anchorState).toBeNull();
   });
 
-  it("retains anchor state after a transient send failure and still sends activity", async () => {
-    const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(storage, {
-      events: ["work_package:subject_changed"],
-      anchors: ["work_package:created"],
-    });
-    const updatedWorkPackage = {
-      ...WORK_PACKAGE,
-      lockVersion: WORK_PACKAGE.lockVersion + 1,
-      subject: "Updated with a transient failure",
-    };
-    await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
-    const storedAnchor = storage.anchorState;
-    vi.spyOn(intent.underlyingClient, "sendMessage").mockRejectedValueOnce(
-      new Error("temporary Matrix failure"),
-    );
+  it.each([
+    ["created", "temporary failure"],
+    ["created", "not found"],
+    ["updated", "temporary failure"],
+    ["updated", "not found"],
+  ] as const)(
+    "a later %s webhook can replace an anchor after a %s error",
+    async (action, failure) => {
+      const storage = new RecordingStorage();
+      const { connection, intent } = createConnection(storage, {
+        events: ["work_package:created", "work_package:subject_changed"],
+        anchors: ["work_package:created"],
+      });
+      const updatedWorkPackage = {
+        ...WORK_PACKAGE,
+        lockVersion: WORK_PACKAGE.lockVersion + 1,
+        subject: "Updated title",
+      };
+      await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
+      const storedAnchor = storage.anchorState;
+      const error =
+        failure === "not found"
+          ? new MatrixError(
+              { errcode: "M_NOT_FOUND", error: "Not found" },
+              404,
+              {},
+            )
+          : new Error("temporary Matrix failure");
+      vi.spyOn(intent.underlyingClient, "sendMessage").mockRejectedValueOnce(
+        error,
+      );
 
-    await connection.onWorkPackageUpdated(updatePayload(updatedWorkPackage));
+      if (action === "created") {
+        await connection.onWorkPackageCreated(
+          createPayload(updatedWorkPackage),
+        );
+      } else {
+        await connection.onWorkPackageUpdated(
+          updatePayload(updatedWorkPackage),
+        );
+      }
 
-    expect(storage.anchorState).toEqual(storedAnchor);
-    expect(intent.sentEvents).toHaveLength(2);
-    expect(intent.sentEvents[1].content.body).toContain("updated the subject");
-    expect(intent.sentEvents[1].content).not.toHaveProperty("m.relates_to");
-  });
+      expect(storage.anchorState).toEqual(storedAnchor);
+      expect(storage.operations).not.toContain("delete-anchor");
+      expect(intent.sentEvents).toHaveLength(3);
+      expect(intent.sentEvents[2].content.body).toContain(
+        action === "created" ? "created work package" : "updated the subject",
+      );
+      expect(intent.sentEvents[2].content).not.toHaveProperty("m.relates_to");
 
-  it("deletes an anchor after a definitive missing-anchor failure", async () => {
-    const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(storage, {
-      events: ["work_package:subject_changed"],
-      anchors: ["work_package:created"],
-    });
-    const updatedWorkPackage = {
-      ...WORK_PACKAGE,
-      lockVersion: WORK_PACKAGE.lockVersion + 1,
-      subject: "Updated after the anchor was removed",
-    };
-    await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
-    vi.spyOn(intent.underlyingClient, "sendMessage").mockRejectedValueOnce(
-      new MatrixError(
-        { errcode: "M_NOT_FOUND", error: "Anchor not found" },
-        404,
-        {},
-      ),
-    );
+      if (action === "created") {
+        await connection.onWorkPackageCreated(
+          createPayload(updatedWorkPackage),
+        );
+      } else {
+        await connection.onWorkPackageUpdated(
+          updatePayload(updatedWorkPackage),
+        );
+      }
 
-    await connection.onWorkPackageUpdated(updatePayload(updatedWorkPackage));
+      expect(intent.sentEvents[3].content["m.relates_to"]).toEqual({
+        rel_type: "m.replace",
+        event_id: "event_0",
+      });
+      expect(storage.anchorState).toMatchObject({
+        anchorEventId: "event_0",
+        lockVersion: updatedWorkPackage.lockVersion,
+        lastContent: intent.sentEvents[3].content["m.new_content"],
+      });
+    },
+  );
 
-    expect(storage.anchorState).toBeNull();
-    expect(storage.operations).toContain("delete-anchor");
-    expect(intent.sentEvents).toHaveLength(2);
-    expect(intent.sentEvents[1].content.body).toContain("updated the subject");
-  });
+  it.each(["created", "updated"] as const)(
+    "retains the anchor when saving a %s replacement fails",
+    async (action) => {
+      const storage = new RecordingStorage();
+      const { connection } = createConnection(storage, {
+        anchors: ["work_package:created"],
+      });
+      await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
+      const storedAnchor = storage.anchorState;
+      vi.spyOn(storage, "setOpenProjectAnchorState").mockRejectedValueOnce(
+        new MatrixError(
+          { errcode: "M_NOT_FOUND", error: "Not found" },
+          404,
+          {},
+        ),
+      );
+      const updatedWorkPackage = {
+        ...WORK_PACKAGE,
+        lockVersion: WORK_PACKAGE.lockVersion + 1,
+        subject: "Updated title",
+      };
+
+      if (action === "created") {
+        await connection.onWorkPackageCreated(
+          createPayload(updatedWorkPackage),
+        );
+      } else {
+        await connection.onWorkPackageUpdated(
+          updatePayload(updatedWorkPackage),
+        );
+      }
+
+      expect(storage.anchorState).toEqual(storedAnchor);
+      expect(storage.operations).not.toContain("delete-anchor");
+    },
+  );
 
   it("adds a fetched work package and persists the sent anchor", async () => {
     const storage = new RecordingStorage();
