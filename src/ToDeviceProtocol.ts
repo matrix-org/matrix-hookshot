@@ -1,4 +1,10 @@
-import { MatrixUser } from "matrix-appservice-bridge";
+import { isVersionInRange } from "@matrix-hookshot/common/version";
+import { OPENPROJECT_INTEGRATION_ID } from "@matrix-hookshot/common/openproject";
+import {
+  isMatrixDeviceId,
+  isMatrixEventId,
+  isMatrixRoomId,
+} from "@matrix-hookshot/common/identifiers";
 
 export const HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE =
   "org.matrix.matrix-hookshot.capabilities.probe";
@@ -8,13 +14,12 @@ export const HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE =
 export const HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION = 1;
 
 const HOOKSHOT_EVENT_NAMESPACE = "org.matrix.matrix-hookshot";
-const ANCHOR_EVENT_KIND = "anchor";
 
 /**
  * Integrations currently supported by the to-device protocol.
  * Other {@link ConnectionType} values can be added as they implement it.
  */
-export const HOOKSHOT_INTEGRATION_IDS = ["openproject"] as const;
+export const HOOKSHOT_INTEGRATION_IDS = [OPENPROJECT_INTEGRATION_ID] as const;
 
 /** Identifies the integration that owns an event and selects its bot. */
 export type HookshotIntegrationId = (typeof HOOKSHOT_INTEGRATION_IDS)[number];
@@ -63,30 +68,6 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function isMatrixUserId(value: unknown): value is string {
-  if (typeof value !== "string" || !value.startsWith("@")) {
-    return false;
-  }
-
-  // MatrixUser parses IDs but does not validate them; do not escape the input.
-  const user = new MatrixUser(value, {}, false);
-  return !!user.localpart && !!user.host && !/\s/u.test(value);
-}
-
-function isMatrixRoomId(value: unknown): value is string {
-  return (
-    isNonEmptyString(value) && value.startsWith("!") && value.includes(":")
-  );
-}
-
-function isMatrixEventId(value: unknown): value is string {
-  return isNonEmptyString(value) && value.startsWith("$");
-}
-
-function isTargetDeviceId(value: unknown): value is string {
-  return isNonEmptyString(value) && value !== "*";
-}
-
 export function isHookshotIntegrationId(
   value: unknown,
 ): value is HookshotIntegrationId {
@@ -122,7 +103,7 @@ export function isHookshotCapabilitiesProbeRequest(
   return (
     value.v === HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION &&
     isNonEmptyString(value.request_id) &&
-    isTargetDeviceId(value.requesting_device_id) &&
+    isMatrixDeviceId(value.requesting_device_id) &&
     isHookshotIntegrationId(value.integration_id) &&
     isMatrixRoomId(value.room_id) &&
     isMatrixEventId(value.anchor_event_id)
@@ -159,6 +140,8 @@ export function isHookshotCapabilitiesProbeResponse(
 export function isVersionedHookshotAnchorEventContent(
   value: unknown,
   integrationId: HookshotIntegrationId,
+  supportedSchemaRange: string,
+  expectedEventKind: string,
 ): boolean {
   if (!isRecord(value) || !isHookshotIntegrationId(integrationId)) {
     return false;
@@ -166,8 +149,9 @@ export function isVersionedHookshotAnchorEventContent(
 
   const integrationNamespace = `${HOOKSHOT_EVENT_NAMESPACE}.${integrationId}`;
   return (
-    value[`${integrationNamespace}.schema_version`] ===
-      HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION &&
-    value[`${integrationNamespace}.event_kind`] === ANCHOR_EVENT_KIND
+    isVersionInRange(
+      value[`${integrationNamespace}.schema_version`],
+      supportedSchemaRange,
+    ) && value[`${integrationNamespace}.event_kind`] === expectedEventKind
   );
 }
