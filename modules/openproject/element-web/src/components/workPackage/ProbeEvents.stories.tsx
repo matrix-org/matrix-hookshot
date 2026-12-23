@@ -108,5 +108,5 @@ function createResponse(
 }
 
 function resultState(response: OpenProjectProbeResponse): AnchorProbeState {
-  return { kind: "result", result: response.result, response };
+  return { kind: "result", response };
 }

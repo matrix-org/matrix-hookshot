@@ -28,15 +28,21 @@ export function ProbeStatusView({
     label = "Checking OpenProject connection...";
     icon = <SpinnerIcon className={styles.spinner} />;
     canRetry = false;
-  } else if (state.kind === "result" && state.result === "ok") {
+  } else if (state.kind === "result" && state.response.result === "ok") {
     label = "OpenProject connection verified.";
     icon = <CheckCircleIcon />;
     canRetry = false;
-  } else if (state.kind === "result" && state.result === "not_connected") {
+  } else if (
+    state.kind === "result" &&
+    state.response.result === "not_connected"
+  ) {
     label = "OpenProject account not connected.";
     icon = <InfoIcon />;
     canRetry = false;
-  } else if (state.kind === "result" && state.result === "not_authorized") {
+  } else if (
+    state.kind === "result" &&
+    state.response.result === "not_authorized"
+  ) {
     label = "OpenProject account not authorized. Click to retry.";
   }
 
