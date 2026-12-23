@@ -107,7 +107,7 @@ export type OpenProjectAssignmentTarget =
 
 interface EvaluationContext {
   client: OpenProjectAPIClient;
-  identity: { id: number; href: string; normalizedHref: string };
+  identity: { id: number; href: string };
   workPackage: OpenProjectWorkPackage;
 }
 
@@ -680,7 +680,6 @@ export class OpenProjectEligibilityService {
           identity: {
             id: identity.id,
             href: canonicalIdentity.href,
-            normalizedHref: canonicalIdentity.href,
           },
           workPackage,
         },

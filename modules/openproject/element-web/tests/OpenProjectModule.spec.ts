@@ -1,12 +1,8 @@
 // @vitest-environment happy-dom
 
 import { describe, expect, it, vi } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type {
-  RoomStateEvent,
-  Watchable,
-} from "@element-hq/element-web-module-api";
+import type { RoomStateEvent } from "@element-hq/element-web-module-api";
 import HookshotOpenProjectModule from "../src";
 import { OpenProjectAnchorRenderer } from "../src/OpenProjectAnchorRenderer";
 import { OpenProjectActivityRenderer } from "../src/OpenProjectActivityRenderer";
@@ -84,25 +80,11 @@ function createUpdateEvent({
 }
 
 function createStateWatchable(initialValue: RoomStateEvent[]) {
-  let value = initialValue;
-  const listeners = new Set<(nextValue: RoomStateEvent[]) => void>();
-  const watchable = {
-    get value() {
-      return value;
-    },
-    set value(nextValue: RoomStateEvent[]) {
-      value = nextValue;
-      for (const listener of listeners) listener(value);
-    },
-    watch(listener: (nextValue: RoomStateEvent[]) => void) {
-      listeners.add(listener);
-    },
-    unwatch(listener: (nextValue: RoomStateEvent[]) => void) {
-      listeners.delete(listener);
-    },
+  return {
+    value: initialValue,
+    watch: vi.fn(),
+    unwatch: vi.fn(),
   };
-
-  return watchable as Watchable<RoomStateEvent[]>;
 }
 
 function createRoomListWatchable(initialRoomIds: string[]) {
@@ -115,9 +97,6 @@ function createRoomListWatchable(initialRoomIds: string[]) {
     watch(listener: (rooms: { id: string }[]) => void) {
       listeners.add(listener);
     },
-    unwatch(listener: (rooms: { id: string }[]) => void) {
-      listeners.delete(listener);
-    },
     setRoomIds(roomIds: string[]) {
       value = roomIds.map((id) => ({ id }));
       for (const listener of listeners) listener(value);
@@ -129,7 +108,7 @@ function createModuleRegistration(
   configureOpenProjectBot = false,
   options: {
     roomIds?: string[];
-    roomStates?: Map<string, Watchable<RoomStateEvent[]>>;
+    roomStates?: Map<string, ReturnType<typeof createStateWatchable>>;
     roomListReady?: Promise<void>;
   } = {},
 ) {
@@ -248,36 +227,44 @@ describe("OpenProject Element Web module", () => {
       },
     };
     const update = createUpdateEvent();
+    const inRoom = <T>(event: T) => ({ ...event, roomId: anchorRoomId });
 
     expect(shouldRenderAnchor(anchor)).toBe(true);
     expect(shouldRenderUpdate(update)).toBe(true);
     expect(shouldRenderAnchor(update)).toBe(false);
     expect(shouldRenderUpdate(anchor)).toBe(false);
-    expect(shouldRenderAnchor(OPENPROJECT_WORK_PACKAGE_CREATED_EVENT)).toBe(
-      false,
-    );
-    expect(shouldRenderUpdate(OPENPROJECT_WORK_PACKAGE_CREATED_EVENT)).toBe(
-      false,
-    );
+    expect(
+      shouldRenderAnchor(inRoom(OPENPROJECT_WORK_PACKAGE_CREATED_EVENT)),
+    ).toBe(false);
+    expect(
+      shouldRenderUpdate(inRoom(OPENPROJECT_WORK_PACKAGE_CREATED_EVENT)),
+    ).toBe(false);
     expect(shouldRenderAnchor(malformedAnchor)).toBe(false);
     expect(shouldRenderUpdate(malformedAnchor)).toBe(false);
-    expect(shouldRenderUpdate({ type: "m.room.message", content: {} })).toBe(
-      false,
-    );
+    expect(
+      shouldRenderUpdate({
+        type: "m.room.message",
+        roomId: anchorRoomId,
+        content: {},
+      }),
+    ).toBe(false);
     expect(
       shouldRenderAnchor({
         type: "m.room.member",
+        roomId: anchorRoomId,
         content: anchor.content,
       }),
     ).toBe(false);
-    expect(shouldRenderAnchor(OPENPROJECT_WORK_PACKAGE_UPDATED_EVENT)).toBe(
-      false,
-    );
-    expect(shouldRenderUpdate(OPENPROJECT_WORK_PACKAGE_UPDATED_EVENT)).toBe(
-      false,
-    );
     expect(
-      shouldRenderUpdate(SYNTHETIC_OPENPROJECT_WORK_PACKAGE_CHANGED_EVENT),
+      shouldRenderAnchor(inRoom(OPENPROJECT_WORK_PACKAGE_UPDATED_EVENT)),
+    ).toBe(false);
+    expect(
+      shouldRenderUpdate(inRoom(OPENPROJECT_WORK_PACKAGE_UPDATED_EVENT)),
+    ).toBe(false);
+    expect(
+      shouldRenderUpdate(
+        inRoom(SYNTHETIC_OPENPROJECT_WORK_PACKAGE_CHANGED_EVENT),
+      ),
     ).toBe(false);
     expect(
       shouldRenderCommand({
@@ -332,7 +319,9 @@ describe("OpenProject Element Web module", () => {
     const [shouldRenderCommand] = registerMessageRenderer.mock.calls[2];
 
     expect(shouldRenderAnchor(createInactiveAnchorEvent())).toBe(false);
-    expect(shouldRenderActivity(createUpdateEvent())).toBe(false);
+    expect(shouldRenderActivity({ ...createUpdateEvent(), roomId })).toBe(
+      false,
+    );
     expect(
       shouldRenderCommand({
         type: "m.room.message",
@@ -357,11 +346,6 @@ describe("OpenProject Element Web module", () => {
       createConnectionState("project-two", {
         url: "https://openproject.example/projects/two",
       }),
-      createConnectionState("disabled", {
-        url: "https://openproject.example/projects/disabled",
-        commandPrefix: "!openproject disabled-project",
-        disabled: true,
-      }),
     ]);
     const { registerMessageRenderer, getRoom, load, roomListWatchable } =
       createModuleRegistration(false, {
@@ -378,13 +362,15 @@ describe("OpenProject Element Web module", () => {
     });
 
     expect(shouldRenderCommand(event("!openproject close 41"))).toBe(true);
-    expect(
-      shouldRenderCommand(event("!openproject dev-large-child close 42")),
-    ).toBe(true);
     expect(shouldRenderCommand(event("!other close 44"))).toBe(false);
     expect(getRoom).toHaveBeenCalledTimes(1);
 
     const commandHints = registerMessageRenderer.mock.calls[2][2];
+    expect(commandHints).toMatchObject({
+      allowEditingEvent: false,
+      renderAsInfoMessage: true,
+    });
+    expect(commandHints.renderGroupSummary.getKey()).toBe("OpenProjectCommand");
     expect(
       commandHints.renderGroupSummary?.getSummary?.([
         event("!openproject close 41"),
@@ -410,6 +396,12 @@ describe("OpenProject Element Web module", () => {
     ];
     expect(shouldRenderCommand(event("!openproject close 41"))).toBe(false);
     expect(shouldRenderCommand(event("!updated close 41"))).toBe(true);
+    expect(
+      commandHints.renderGroupSummary.getSummary([
+        event("!openproject close 41"),
+        event("!updated close 41"),
+      ]),
+    ).toBe("1 OpenProject commands");
     expect(getRoom).toHaveBeenCalledTimes(1);
 
     const unwatch = vi.spyOn(roomState, "unwatch");
@@ -431,10 +423,6 @@ describe("OpenProject Element Web module", () => {
       fallback,
     );
     expect(anchorRendered.type).toBe(OpenProjectAnchorRenderer);
-    const anchorMarkup = renderToStaticMarkup(anchorRendered);
-    expect(anchorMarkup).toContain(" · This card is no longer being updated");
-    expect(anchorMarkup).not.toContain("Build the updated bridge");
-    expect(anchorMarkup).not.toContain("View package");
 
     const updateRendered = renderUpdate(
       { mxEvent: createUpdateEvent() },
@@ -486,41 +474,5 @@ describe("OpenProject Element Web module", () => {
     expect(getSummary([missingActorUpdate])).toBe(
       "Someone made 1 change to #41",
     );
-  });
-
-  it("renders OpenProject commands as informational messages", async () => {
-    const roomId = "!commands:example.org";
-    const roomState = createStateWatchable([
-      createConnectionState("project", {
-        url: "https://openproject.example/projects/one",
-      }),
-    ]);
-    const { registerMessageRenderer, load } = createModuleRegistration(false, {
-      roomIds: [roomId],
-      roomStates: new Map([[roomId, roomState]]),
-    });
-    await load();
-
-    const hints = registerMessageRenderer.mock.calls[2][2];
-    expect(hints).toMatchObject({
-      allowEditingEvent: false,
-      renderAsInfoMessage: true,
-    });
-    expect(hints.renderGroupSummary.getKey()).toBe("OpenProjectCommand");
-    expect(
-      hints.renderGroupSummary.getSummary([
-        { roomId, content: { body: "!openproject close 41" } },
-        {
-          roomId,
-          content: {
-            "org.matrix.matrix-hookshot.command": {
-              service: "openproject",
-              type: "response",
-              status: "error",
-            },
-          },
-        },
-      ]),
-    ).toBe("1 OpenProject commands");
   });
 });

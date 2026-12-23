@@ -1,16 +1,10 @@
 import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-  OPENPROJECT_ANCHOR_EVENT_KIND,
-  OPENPROJECT_ANCHOR_STATE_ACTIVE,
-  OPENPROJECT_ANCHOR_STATE_INACTIVE,
-  OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "@matrix-hookshot/common/openproject";
+import { OPENPROJECT_ANCHOR_STATE_INACTIVE } from "@matrix-hookshot/common/openproject";
 import { AnchorView } from "./AnchorView";
 import {
   completeWorkPackage,
-  minimalWorkPackage,
-  project,
+  minimalAnchorContent,
   untrustedWorkPackage,
 } from "../../../storybook/fixtures";
 import type {
@@ -23,14 +17,6 @@ import {
   type AnchorViewModel,
 } from "../../viewmodels/workPackage/AnchorMessageViewModel";
 
-const minimalAnchorWorkPackage = {
-  ...minimalWorkPackage,
-  date: null,
-  dueDate: null,
-  deadline: null,
-  status: { ...minimalWorkPackage.status, isClosed: false },
-};
-
 const completeAnchorWorkPackage = {
   ...completeWorkPackage,
   date: null,
@@ -39,22 +25,8 @@ const completeAnchorWorkPackage = {
   status: { ...completeWorkPackage.status, isClosed: false },
 };
 
-const activeMinimalContent = {
-  "org.matrix.matrix-hookshot.openproject.work_package":
-    minimalAnchorWorkPackage,
-  "org.matrix.matrix-hookshot.openproject.project": project,
-  "org.matrix.matrix-hookshot.openproject.schema_version":
-    OPENPROJECT_EVENT_SCHEMA_VERSION,
-  "org.matrix.matrix-hookshot.openproject.event_kind":
-    OPENPROJECT_ANCHOR_EVENT_KIND,
-  "org.matrix.matrix-hookshot.openproject.anchor_state":
-    OPENPROJECT_ANCHOR_STATE_ACTIVE,
-  "org.matrix.matrix-hookshot.openproject.snapshot_id":
-    "storybook-active-minimal",
-} satisfies OpenProjectActiveAnchorContent;
-
 const activeContent = {
-  ...activeMinimalContent,
+  ...minimalAnchorContent,
   "org.matrix.matrix-hookshot.openproject.work_package":
     completeAnchorWorkPackage,
 } satisfies OpenProjectActiveAnchorContent;
@@ -82,7 +54,7 @@ const inactiveContent = {
 } satisfies OpenProjectInactiveAnchorContent;
 
 const untrustedContent = {
-  ...activeMinimalContent,
+  ...minimalAnchorContent,
   "org.matrix.matrix-hookshot.openproject.work_package": {
     ...untrustedWorkPackage,
     date: null,

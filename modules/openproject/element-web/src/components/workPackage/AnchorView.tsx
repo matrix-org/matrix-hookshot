@@ -18,7 +18,7 @@ export function AnchorView({ vm }: { vm: AnchorViewModel }) {
   const inactive =
     anchor?.state === "inactive" ||
     (snapshot.probe.kind === "result" &&
-      snapshot.probe.result === "not_active");
+      snapshot.probe.response.result === "not_active");
 
   if (inactive) {
     return (
