@@ -74,14 +74,7 @@ export interface HookshotCapabilitiesProbeRequest {
   anchor_event_id: string;
 }
 
-export interface HookshotLoginStartRequest {
-  v: typeof HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION;
-  request_id: string;
-  requesting_device_id: string;
-  integration_id: HookshotIntegrationId;
-  room_id: string;
-  anchor_event_id: string;
-}
+export type HookshotLoginStartRequest = HookshotCapabilitiesProbeRequest;
 
 export interface HookshotLoginStartResponseBase {
   v: typeof HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION;
@@ -104,14 +97,7 @@ export type HookshotLoginStartResponseState =
       result: Exclude<HookshotLoginStartResult, "ready">;
     };
 
-export interface HookshotLoginStatusRequest {
-  v: typeof HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION;
-  request_id: string;
-  requesting_device_id: string;
-  integration_id: HookshotIntegrationId;
-  room_id: string;
-  anchor_event_id: string;
-}
+export type HookshotLoginStatusRequest = HookshotCapabilitiesProbeRequest;
 
 export interface HookshotLoginStatusResponse {
   v: typeof HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION;
@@ -149,9 +135,6 @@ const REQUEST_KEYS = [
   "room_id",
   "anchor_event_id",
 ] as const;
-
-const LOGIN_START_REQUEST_KEYS = REQUEST_KEYS;
-const LOGIN_STATUS_REQUEST_KEYS = REQUEST_KEYS;
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -202,29 +185,13 @@ export function isHookshotCapabilitiesProbeRequest(
 export function isHookshotLoginStartRequest(
   value: unknown,
 ): value is HookshotLoginStartRequest {
-  return isLoginContextRequest(value, LOGIN_START_REQUEST_KEYS);
+  return isHookshotCapabilitiesProbeRequest(value);
 }
 
 export function isHookshotLoginStatusRequest(
   value: unknown,
 ): value is HookshotLoginStatusRequest {
-  return isLoginContextRequest(value, LOGIN_STATUS_REQUEST_KEYS);
-}
-
-function isLoginContextRequest(
-  value: unknown,
-  keys: readonly string[],
-): value is HookshotLoginStartRequest | HookshotLoginStatusRequest {
-  return (
-    isRecord(value) &&
-    hasOnlyKeys(value, keys) &&
-    value.v === HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION &&
-    isNonEmptyString(value.request_id) &&
-    isMatrixDeviceId(value.requesting_device_id) &&
-    isHookshotIntegrationId(value.integration_id) &&
-    isMatrixRoomId(value.room_id) &&
-    isMatrixEventId(value.anchor_event_id)
-  );
+  return isHookshotCapabilitiesProbeRequest(value);
 }
 
 /**
