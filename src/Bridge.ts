@@ -1472,8 +1472,8 @@ export class Bridge {
                   this.connectionManager.getAllConnectionsOfType.bind(
                     this.connectionManager,
                   ),
-                getIntegrationBotForService:
-                  this.botUsersManager.getIntegrationBotForService.bind(
+                getBotUserForService:
+                  this.botUsersManager.getBotUserForService.bind(
                     this.botUsersManager,
                   ),
                 isBotUserInRoom: this.botUsersManager.isBotUserInRoom.bind(
@@ -2198,7 +2198,7 @@ export class Bridge {
     );
     for (const service of services) {
       if (!isHookshotIntegrationId(service)) continue;
-      const botUser = this.botUsersManager.getIntegrationBotForService(service);
+      const botUser = this.botUsersManager.getBotUserForService(service);
       if (botUser) {
         integrationBots.set(service, botUser.userId);
       }
@@ -2238,15 +2238,18 @@ export class Bridge {
           },
           getOpenProjectForUser: (userId) =>
             this.tokenStore.getOpenProjectForUser(userId),
-          getOpenProjectConnections: (projectId) =>
-            (
-              this.connectionManager?.getConnectionsForOpenProject(projectId) ??
-              []
-            ).map((connection) => ({
-              connectionId: connection.connectionId,
-              roomId: connection.roomId,
-              botUserId: connection.botUserId,
-            })),
+          getOpenProjectConnections: (projectId) => {
+            if (!this.connectionManager) {
+              throw new Error("Connection manager is not ready");
+            }
+            return this.connectionManager
+              .getConnectionsForOpenProject(projectId)
+              .map((connection) => ({
+                connectionId: connection.connectionId,
+                roomId: connection.roomId,
+                botUserId: connection.botUserId,
+              }));
+          },
           getOpenProjectAnchorState: (connectionId, workPackageId) =>
             this.storage.getOpenProjectAnchorState(connectionId, workPackageId),
         }),

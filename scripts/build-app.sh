@@ -3,6 +3,8 @@
 # exit when any command fails
 set -e
 
+echo "Building packages"
+pnpm run build:packages
 echo "Building Rust layer"
 pnpm run build:app:rs
 echo "Building Typescript layer"

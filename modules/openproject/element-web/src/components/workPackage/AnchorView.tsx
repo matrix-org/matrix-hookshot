@@ -15,8 +15,12 @@ export function AnchorView({ vm }: { vm: AnchorViewModel }) {
   }
 
   const { details, anchor } = snapshot;
+  const inactive =
+    anchor?.state === "inactive" ||
+    (snapshot.probe.kind === "result" &&
+      snapshot.probe.result === "not_active");
 
-  if (anchor?.state === "inactive") {
+  if (inactive) {
     return (
       <div className={styles.card}>
         <div className={styles.detailsRow}>
@@ -24,7 +28,7 @@ export function AnchorView({ vm }: { vm: AnchorViewModel }) {
             id={details.id}
             url={details.url}
             project={details.project}
-            action={anchor.state}
+            isInactive
           />
         </div>
       </div>
@@ -38,8 +42,6 @@ export function AnchorView({ vm }: { vm: AnchorViewModel }) {
           id={details.id}
           url={details.url}
           project={details.project}
-          isClosed={details.status.isClosed}
-          action={anchor.state}
         />
         <TitleView subject={details.subject} />
         <MetadataView
