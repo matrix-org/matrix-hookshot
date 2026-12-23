@@ -1,5 +1,5 @@
 import { FunctionComponent, createRef } from "preact";
-import { useCallback, useState } from "preact/hooks";
+import { useCallback, useContext, useState } from "preact/hooks";
 import { BridgeConfig } from "../../BridgeAPI";
 import {
   FeedConnectionState,
@@ -12,6 +12,7 @@ import {
 } from "./RoomConfig";
 import { Button, ButtonSet, InputField } from "../elements";
 import styles from "./FeedConnection.module.scss";
+import { LocaleContext } from "../../context";
 
 import FeedsIcon from "../../icons/feeds.png";
 
@@ -20,6 +21,7 @@ const DEFAULT_TEMPLATE = "New post in $FEEDNAME: $LINK";
 const FeedRecentResults: FunctionComponent<{ item: FeedResponseItem }> = ({
   item,
 }) => {
+  const locale = useContext(LocaleContext);
   if (!item.secrets) {
     return null;
   }
@@ -32,7 +34,7 @@ const FeedRecentResults: FunctionComponent<{ item: FeedResponseItem }> = ({
       <ul>
         {item.secrets.lastResults.map((item) => (
           <li className={styles.resultListItem} key={item.timestamp}>
-            {new Date(item.timestamp).toLocaleString()}:
+            {new Date(item.timestamp).toLocaleString(locale)}:
             {item.ok && `✅ Successful fetch`}
             {!item.ok && `⚠️ ${item.error}`}
           </li>
