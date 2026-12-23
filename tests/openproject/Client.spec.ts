@@ -25,6 +25,20 @@ function createClient(
   return new OpenProjectAPIClient(BASE_URL, tokenInfo, oauth, onTokenRefreshed);
 }
 
+function assigneePage(id: number, next?: { offset?: string; cursor?: string }) {
+  return {
+    data: {
+      _embedded: {
+        elements: [{ id, _links: { self: { href: `/api/v3/users/${id}` } } }],
+      },
+      _links: {
+        ...(next?.offset && { nextByOffset: { href: next.offset } }),
+        ...(next?.cursor && { nextByCursor: { href: next.cursor } }),
+      },
+    },
+  };
+}
+
 describe("OpenProjectAPIClient", () => {
   afterEach(() => {
     vi.resetAllMocks();
@@ -249,46 +263,19 @@ describe("OpenProjectAPIClient", () => {
 
   it("follows offset and cursor links until the target assignee is found", async () => {
     const request = vi.mocked(axios.request);
-    const firstAssignee = {
-      id: 11,
-      _links: { self: { href: "/api/v3/users/11" } },
-    };
-    const secondAssignee = {
-      id: 12,
-      _links: { self: { href: "/api/v3/users/12" } },
-    };
-    const thirdAssignee = {
-      id: 13,
-      _links: { self: { href: "/api/v3/users/13" } },
-    };
+    const path = `/api/v3/work_packages/${WORK_PACKAGE.id}/available_assignees`;
     request
-      .mockResolvedValueOnce({
-        data: {
-          _embedded: { elements: [firstAssignee] },
-          _links: {
-            nextByOffset: {
-              href: `/api/v3/work_packages/${WORK_PACKAGE.id}/available_assignees?offset=2`,
-            },
-          },
-        },
-      } as never)
-      .mockResolvedValueOnce({
-        data: {
-          _embedded: { elements: [secondAssignee] },
-          _links: {
-            nextByCursor: {
-              href: `/api/v3/work_packages/${WORK_PACKAGE.id}/available_assignees?cursor=next`,
-            },
-          },
-        },
-      } as never)
-      .mockResolvedValueOnce({
-        data: { _embedded: { elements: [thirdAssignee] } },
-      } as never);
+      .mockResolvedValueOnce(
+        assigneePage(11, { offset: `${path}?offset=2` }) as never,
+      )
+      .mockResolvedValueOnce(
+        assigneePage(12, { cursor: `${path}?cursor=next` }) as never,
+      )
+      .mockResolvedValueOnce(assigneePage(13) as never);
     const client = createClient();
 
     await expect(
-      client.hasAvailableAssignee(WORK_PACKAGE.id, thirdAssignee.id),
+      client.hasAvailableAssignee(WORK_PACKAGE.id, 13),
     ).resolves.toBe(true);
 
     expect(request).toHaveBeenCalledTimes(3);
@@ -314,20 +301,11 @@ describe("OpenProjectAPIClient", () => {
 
   it("stops assignee pagination as soon as the target user is found", async () => {
     const request = vi.mocked(axios.request);
-    request.mockResolvedValueOnce({
-      data: {
-        _embedded: {
-          elements: [
-            { id: 12, _links: { self: { href: "/api/v3/users/12" } } },
-          ],
-        },
-        _links: {
-          nextByOffset: {
-            href: `/api/v3/work_packages/${WORK_PACKAGE.id}/available_assignees?offset=2`,
-          },
-        },
-      },
-    } as never);
+    request.mockResolvedValueOnce(
+      assigneePage(12, {
+        offset: `/api/v3/work_packages/${WORK_PACKAGE.id}/available_assignees?offset=2`,
+      }) as never,
+    );
     request.mockRejectedValueOnce(new Error("Later page unavailable"));
     const client = createClient();
 
@@ -340,29 +318,12 @@ describe("OpenProjectAPIClient", () => {
   it("exhausts assignee pages when the target user is absent", async () => {
     const request = vi.mocked(axios.request);
     request
-      .mockResolvedValueOnce({
-        data: {
-          _embedded: {
-            elements: [
-              { id: 11, _links: { self: { href: "/api/v3/users/11" } } },
-            ],
-          },
-          _links: {
-            nextByOffset: {
-              href: `/api/v3/work_packages/${WORK_PACKAGE.id}/available_assignees?offset=2`,
-            },
-          },
-        },
-      } as never)
-      .mockResolvedValueOnce({
-        data: {
-          _embedded: {
-            elements: [
-              { id: 13, _links: { self: { href: "/api/v3/users/13" } } },
-            ],
-          },
-        },
-      } as never);
+      .mockResolvedValueOnce(
+        assigneePage(11, {
+          offset: `/api/v3/work_packages/${WORK_PACKAGE.id}/available_assignees?offset=2`,
+        }) as never,
+      )
+      .mockResolvedValueOnce(assigneePage(13) as never);
     const client = createClient();
 
     await expect(
