@@ -210,14 +210,10 @@ export function formatWorkPackageAnchorContent(
   };
 }
 
-export function formatWorkPackageAnchorReplacement(
+function formatAnchorReplacement(
   anchorEventId: string,
-  pkg: OpenProjectWorkPackage,
-  baseURL: URL,
-  options: OpenProjectAnchorFormatOptions,
+  newContent: OpenProjectAnchorMessageContent,
 ): OpenProjectAnchorReplacementMessageContent {
-  const newContent = formatWorkPackageAnchorContent(pkg, baseURL, options);
-
   return {
     msgtype: "m.notice",
     body: `* ${newContent.body}`,
@@ -227,6 +223,18 @@ export function formatWorkPackageAnchorReplacement(
       event_id: anchorEventId,
     },
   };
+}
+
+export function formatWorkPackageAnchorReplacement(
+  anchorEventId: string,
+  pkg: OpenProjectWorkPackage,
+  baseURL: URL,
+  options: OpenProjectAnchorFormatOptions,
+): OpenProjectAnchorReplacementMessageContent {
+  return formatAnchorReplacement(
+    anchorEventId,
+    formatWorkPackageAnchorContent(pkg, baseURL, options),
+  );
 }
 
 /**
@@ -254,15 +262,7 @@ export function formatInactiveWorkPackageAnchorReplacement(
     "org.matrix.matrix-hookshot.openproject.snapshot_id": snapshotId,
   };
 
-  return {
-    msgtype: "m.notice",
-    body: `* ${body}`,
-    "m.new_content": inactiveContent,
-    "m.relates_to": {
-      rel_type: "m.replace",
-      event_id: anchorEventId,
-    },
-  };
+  return formatAnchorReplacement(anchorEventId, inactiveContent);
 }
 
 function formatUpdateFallback(
