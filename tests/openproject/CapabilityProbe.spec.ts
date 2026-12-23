@@ -8,7 +8,7 @@ import {
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../../src/openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 import {
   OpenProjectCapabilityConnection,
   OpenProjectProbeServices,
@@ -339,9 +339,9 @@ describe("authenticated Hookshot probe", () => {
     content?: unknown;
   };
 
-  const invalidAnchorCases: Array<[string, AnchorPatch, boolean]> = [
-    ["an anchor from another sender", { sender: "@other:example.org" }, false],
-    ["an anchor from another room", { room_id: "!other:example.org" }, false],
+  it.each([
+    ["another sender", { sender: "@other:example.org" }],
+    ["another room", { room_id: "!other:example.org" }],
     [
       "an unmarked event",
       {
@@ -349,124 +349,207 @@ describe("authenticated Hookshot probe", () => {
           "org.matrix.matrix-hookshot.openproject.project": { id: 42 },
         },
       },
-      false,
     ],
-    [
-      "an anchor for a missing project connection",
-      { content: validAnchor.content },
-      true,
-    ],
-  ];
-
-  it.each(invalidAnchorCases)(
+  ] as Array<[string, AnchorPatch]>)(
     "rejects %s",
-    async (_description, anchorPatch, missingConnection) => {
+    async (_description, patch) => {
       const services = createServices({
-        getAnchorEvent: vi.fn().mockResolvedValue({
-          ...validAnchor,
-          ...anchorPatch,
-        }),
-        ...(missingConnection
-          ? {
-              getOpenProjectConnections: vi.fn().mockReturnValue([]),
-            }
-          : {}),
+        getAnchorEvent: vi.fn().mockResolvedValue({ ...validAnchor, ...patch }),
       });
-      const handler = createOpenProjectProbeHandler(services);
-
       await expect(
-        handler(request, { sender, recipientBotUserId: botUserId }),
+        createOpenProjectProbeHandler(services)(request, {
+          sender,
+          recipientBotUserId: botUserId,
+        }),
       ).resolves.toEqual({ result: "not_authorized" });
       expect(services.assertRoomReadAccess).not.toHaveBeenCalled();
-      expect(services.evaluateCardActions).not.toHaveBeenCalled();
     },
   );
 
-  it("rejects when the sender is not a room member", async () => {
-    const services = createServices({
-      assertRoomReadAccess: vi.fn().mockRejectedValue(new Error("not joined")),
-    });
-    const handler = createOpenProjectProbeHandler(services);
-
-    await expect(
-      handler(request, { sender, recipientBotUserId: botUserId }),
-    ).resolves.toEqual({ result: "not_authorized" });
-    expect(services.evaluateCardActions).not.toHaveBeenCalled();
-  });
-
-  it("rejects an inactive Matrix anchor even when stored state is stale", async () => {
+  it.each([
+    ["1.5.0", "ok"],
+    ["2.0.0", "not_authorized"],
+  ] as const)("checks schema compatibility for %s", async (version, result) => {
     const services = createServices({
       getAnchorEvent: vi.fn().mockResolvedValue({
         ...validAnchor,
         content: {
           ...validAnchor.content,
-          "org.matrix.matrix-hookshot.openproject.anchor_state": "inactive",
+          "org.matrix.matrix-hookshot.openproject.schema_version": version,
         },
       }),
     });
-    const handler = createOpenProjectProbeHandler(services);
-
-    await expect(
-      handler(request, { sender, recipientBotUserId: botUserId }),
-    ).resolves.toEqual({ result: "not_authorized" });
-    expect(services.getOpenProjectAnchorState).not.toHaveBeenCalled();
+    expect(
+      (
+        await createOpenProjectProbeHandler(services)(request, {
+          sender,
+          recipientBotUserId: botUserId,
+        })
+      ).result,
+    ).toBe(result);
   });
 
-  it("rejects when the room connection belongs to another Hookshot bot", async () => {
-    const services = createServices({
-      getOpenProjectConnections: vi.fn().mockReturnValue([
-        {
-          connectionId: "c1",
-          roomId,
-          botUserId: "@other-hookshot:example.org",
-        },
-      ]),
-    });
-    const handler = createOpenProjectProbeHandler(services);
-
+  const inactiveEvent = {
+    ...validAnchor,
+    content: {
+      ...validAnchor.content,
+      "org.matrix.matrix-hookshot.openproject.anchor_state": "inactive",
+    },
+  };
+  it.each([
+    [
+      "an inactive event",
+      { getAnchorEvent: vi.fn().mockResolvedValue(inactiveEvent) },
+    ],
+    [
+      "a disconnected project",
+      { getOpenProjectConnections: vi.fn().mockReturnValue([]) },
+    ],
+    [
+      "a missing anchor",
+      { getOpenProjectAnchorState: vi.fn().mockResolvedValue(null) },
+    ],
+    [
+      "a superseded anchor",
+      {
+        getOpenProjectAnchorState: vi
+          .fn()
+          .mockResolvedValue({ ...activeAnchorState, anchorEventId: "$new" }),
+      },
+    ],
+  ])("reports %s after checking room access", async (_label, overrides) => {
+    const services = createServices(overrides);
     await expect(
-      handler(request, { sender, recipientBotUserId: botUserId }),
-    ).resolves.toEqual({ result: "not_authorized" });
-    expect(services.assertRoomReadAccess).not.toHaveBeenCalled();
+      createOpenProjectProbeHandler(services)(request, {
+        sender,
+        recipientBotUserId: botUserId,
+      }),
+    ).resolves.toEqual({ result: "not_active" });
+    expect(services.assertRoomReadAccess).toHaveBeenCalledOnce();
     expect(services.evaluateCardActions).not.toHaveBeenCalled();
   });
 
-  const staleAnchorCases: Array<[string, OpenProjectAnchorState | null]> = [
-    ["missing active anchor", null],
+  it.each([
     [
-      "inactive stored anchor",
-      {
-        ...activeAnchorState,
-        lastContent: {
-          ...validAnchor.content,
-          "org.matrix.matrix-hookshot.openproject.anchor_state": "inactive",
-        } as unknown as OpenProjectAnchorState["lastContent"],
-      },
+      "an inactive event",
+      { getAnchorEvent: vi.fn().mockResolvedValue(inactiveEvent) },
     ],
-    ["historical anchor", { ...activeAnchorState, anchorEventId: "$old" }],
-    ["superseded anchor", { ...activeAnchorState, anchorEventId: "$new" }],
     [
-      "stored content for another work package",
+      "a disconnected project",
+      { getOpenProjectConnections: vi.fn().mockReturnValue([]) },
+    ],
+    [
+      "a missing anchor",
+      { getOpenProjectAnchorState: vi.fn().mockResolvedValue(null) },
+    ],
+  ])(
+    "does not reveal %s to a user outside the room",
+    async (_label, overrides) => {
+      const services = createServices({
+        ...overrides,
+        assertRoomReadAccess: vi
+          .fn()
+          .mockRejectedValue(new Error("not joined")),
+      });
+      await expect(
+        createOpenProjectProbeHandler(services)(request, {
+          sender,
+          recipientBotUserId: botUserId,
+        }),
+      ).resolves.toEqual({ result: "not_authorized" });
+      expect(services.getOpenProjectAnchorState).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [
+      "inactive stored content",
+      { ...activeAnchorState, lastContent: inactiveEvent.content },
+    ],
+    [
+      "another work package",
       {
         ...activeAnchorState,
         lastContent: {
           ...validAnchor.content,
           "org.matrix.matrix-hookshot.openproject.work_package": { id: 18 },
-        } as OpenProjectAnchorState["lastContent"],
+        },
       },
     ],
-  ];
-
-  it.each(staleAnchorCases)("rejects an %s", async (_description, state) => {
+    ["an invalid event ID", { ...activeAnchorState, anchorEventId: "" }],
+  ])("reports unavailable for %s", async (_label, state) => {
     const services = createServices({
       getOpenProjectAnchorState: vi.fn().mockResolvedValue(state),
     });
-    const handler = createOpenProjectProbeHandler(services);
-
     await expect(
-      handler(request, { sender, recipientBotUserId: botUserId }),
-    ).resolves.toEqual({ result: "not_authorized" });
-    expect(services.assertRoomReadAccess).not.toHaveBeenCalled();
+      createOpenProjectProbeHandler(services)(request, {
+        sender,
+        recipientBotUserId: botUserId,
+      }),
+    ).resolves.toEqual({ result: "unavailable" });
+  });
+
+  it.each(["connections", "storage"])(
+    "reports unavailable when %s cannot be read",
+    async (failure) => {
+      const services = createServices(
+        failure === "connections"
+          ? {
+              getOpenProjectConnections: vi.fn().mockImplementation(() => {
+                throw new Error("unavailable");
+              }),
+            }
+          : {
+              getOpenProjectAnchorState: vi
+                .fn()
+                .mockRejectedValue(new Error("unavailable")),
+            },
+      );
+      await expect(
+        createOpenProjectProbeHandler(services)(request, {
+          sender,
+          recipientBotUserId: botUserId,
+        }),
+      ).resolves.toEqual({ result: "unavailable" });
+    },
+  );
+
+  it("uses a current anchor even if another connection has invalid storage", async () => {
+    const evaluateCardActions = vi
+      .fn()
+      .mockResolvedValue({
+        status: "evaluated",
+        assignSelf: { status: "ineligible" },
+        markDone: { status: "ineligible" },
+      });
+    const connection = {
+      connectionId: "one",
+      roomId,
+      botUserId,
+      projectId: 42,
+      commandPrefix: "!openproject demo",
+      evaluateCardActions,
+    };
+    const services = createServices({
+      getOpenProjectConnections: vi
+        .fn()
+        .mockReturnValue([connection, { ...connection, connectionId: "two" }]),
+      getOpenProjectAnchorState: vi
+        .fn()
+        .mockImplementation(async (id: string) =>
+          id === "one"
+            ? { ...activeAnchorState, lastContent: null }
+            : activeAnchorState,
+        ),
+    });
+    expect(
+      (
+        await createOpenProjectProbeHandler(services)(request, {
+          sender,
+          recipientBotUserId: botUserId,
+        })
+      ).result,
+    ).toBe("ok");
   });
 
   it("does not handle another integration", async () => {

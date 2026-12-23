@@ -4,7 +4,7 @@ import {
   formatWorkPackageAnchorContent,
   type OpenProjectAnchorFormatOptions,
 } from "../../../../../../src/openproject/Format";
-import { OPENPROJECT_ANCHOR_STATE_INACTIVE } from "../../../../../../src/openproject/Schema";
+import { OPENPROJECT_ANCHOR_STATE_INACTIVE } from "@matrix-hookshot/common/openproject";
 import {
   BASE_URL,
   WORK_PACKAGE,

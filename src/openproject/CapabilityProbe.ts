@@ -9,8 +9,9 @@ import type {
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_ANCHOR_STATE_ACTIVE,
-  OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "./Schema";
+  OPENPROJECT_ANCHOR_STATE_INACTIVE,
+  OPENPROJECT_INTEGRATION_ID,
+} from "@matrix-hookshot/common/openproject";
 import type { OpenProjectAnchorState } from "./State";
 import type { OpenProjectCardActionsResult } from "./Eligibility";
 import type { HookshotCapabilityAction } from "../ToDeviceProtocol";
@@ -21,7 +22,7 @@ import type { BridgeConfig } from "../config/Config";
 import type { ConnectionManager } from "../ConnectionManager";
 import type { IBridgeStorageProvider } from "../stores/StorageProvider";
 
-export const OPENPROJECT_INTEGRATION_ID = "openproject";
+const SUPPORTED_OPENPROJECT_SCHEMA = "^1.0.0";
 
 interface AnchorEvent {
   // The SDK event response omits room_id; the lookup is scoped by the request path.
@@ -103,31 +104,29 @@ function getOpenProjectWorkPackageId(content: unknown): number | undefined {
     : undefined;
 }
 
-function isCurrentActiveAnchor(
+type StoredAnchorStatus = "current" | "not_active" | "invalid";
+
+function getStoredAnchorStatus(
   state: OpenProjectAnchorState | null,
   eventId: string,
   projectId: number,
   workPackageId: number,
-): boolean {
+): StoredAnchorStatus {
+  if (state === null) return "not_active";
   if (
-    !state ||
-    state.anchorEventId !== eventId ||
-    !isRecord(state.lastContent)
+    !isRecord(state) ||
+    typeof state.anchorEventId !== "string" ||
+    !state.anchorEventId.startsWith("$") ||
+    state.anchorEventId.length < 2 ||
+    !isRecord(state.lastContent) ||
+    state.lastContent["org.matrix.matrix-hookshot.openproject.anchor_state"] !==
+      OPENPROJECT_ANCHOR_STATE_ACTIVE ||
+    getOpenProjectProjectId(state.lastContent) !== projectId ||
+    getOpenProjectWorkPackageId(state.lastContent) !== workPackageId
   ) {
-    return false;
+    return "invalid";
   }
-  const project =
-    state.lastContent["org.matrix.matrix-hookshot.openproject.project"];
-  const workPackage =
-    state.lastContent["org.matrix.matrix-hookshot.openproject.work_package"];
-  return (
-    state.lastContent["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
-      OPENPROJECT_ANCHOR_STATE_ACTIVE &&
-    isRecord(project) &&
-    project.id === projectId &&
-    isRecord(workPackage) &&
-    workPackage.id === workPackageId
-  );
+  return state.anchorEventId === eventId ? "current" : "not_active";
 }
 
 function isValidAnchor(
@@ -139,12 +138,14 @@ function isValidAnchor(
     (event.room_id === undefined || event.room_id === request.room_id) &&
     event.sender === context.recipientBotUserId &&
     isRecord(event.content) &&
-    event.content["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
-      OPENPROJECT_ANCHOR_STATE_ACTIVE &&
+    (event.content["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
+      OPENPROJECT_ANCHOR_STATE_ACTIVE ||
+      event.content["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
+        OPENPROJECT_ANCHOR_STATE_INACTIVE) &&
     isVersionedHookshotAnchorEventContent(
       event.content,
       request.integration_id,
-      OPENPROJECT_EVENT_SCHEMA_VERSION,
+      SUPPORTED_OPENPROJECT_SCHEMA,
       OPENPROJECT_ANCHOR_EVENT_KIND,
     )
   );
@@ -192,6 +193,25 @@ export function createOpenProjectProbeHandler(
       return { result: "not_authorized" as const };
     }
 
+    // Check room access before revealing whether the anchor is active.
+    try {
+      await services.assertRoomReadAccess(
+        context.sender,
+        request.room_id,
+        context.recipientBotUserId,
+      );
+    } catch {
+      return { result: "not_authorized" as const };
+    }
+
+    if (
+      isRecord(anchor.content) &&
+      anchor.content["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
+        OPENPROJECT_ANCHOR_STATE_INACTIVE
+    ) {
+      return { result: "not_active" as const };
+    }
+
     let connections: OpenProjectCapabilityConnection[];
     try {
       connections = services
@@ -205,10 +225,7 @@ export function createOpenProjectProbeHandler(
     } catch {
       return { result: "unavailable" as const };
     }
-    if (connections.length === 0) {
-      return { result: "not_authorized" as const };
-    }
-
+    let hasInvalidState = false;
     const currentConnections: OpenProjectCapabilityConnection[] = [];
     try {
       for (const connection of connections) {
@@ -216,34 +233,29 @@ export function createOpenProjectProbeHandler(
           connection.connectionId,
           workPackageId,
         );
-        if (
-          isCurrentActiveAnchor(
-            activeAnchor,
-            request.anchor_event_id,
-            projectId,
-            workPackageId,
-          )
-        ) {
-          currentConnections.push(connection);
-        }
+        const status = getStoredAnchorStatus(
+          activeAnchor,
+          request.anchor_event_id,
+          projectId,
+          workPackageId,
+        );
+        if (status === "current") currentConnections.push(connection);
+        if (status === "invalid") hasInvalidState = true;
       }
     } catch {
       return { result: "unavailable" as const };
+    }
+    if (currentConnections.length === 0) {
+      return {
+        result: hasInvalidState
+          ? ("unavailable" as const)
+          : ("not_active" as const),
+      };
     }
     if (currentConnections.length !== 1) {
       return { result: "not_authorized" as const };
     }
     const connection = currentConnections[0];
-
-    try {
-      await services.assertRoomReadAccess(
-        context.sender,
-        request.room_id,
-        context.recipientBotUserId,
-      );
-    } catch {
-      return { result: "not_authorized" as const };
-    }
 
     try {
       if (!services.hasOpenProjectCommandPermission(context.sender)) {
@@ -306,12 +318,13 @@ export function createOpenProjectProbeHandler(
           connection.connectionId,
           workPackageId,
         );
-        isCurrentAnchor = isCurrentActiveAnchor(
-          currentState,
-          request.anchor_event_id,
-          projectId,
-          workPackageId,
-        );
+        isCurrentAnchor =
+          getStoredAnchorStatus(
+            currentState,
+            request.anchor_event_id,
+            projectId,
+            workPackageId,
+          ) === "current";
       }
     } catch {
       return { result: "unavailable" as const };
@@ -363,10 +376,13 @@ export function createOpenProjectCapabilityProbe(dependencies: {
         OPENPROJECT_INTEGRATION_ID,
         BridgePermissionLevel.commands,
       ),
-    getOpenProjectConnections: (projectId) =>
-      (
-        getConnectionManager()?.getConnectionsForOpenProject(projectId) ?? []
-      ).map((connection) => connection.getCapabilityConnection()),
+    getOpenProjectConnections: (projectId) => {
+      const manager = getConnectionManager();
+      if (!manager) throw new Error("Connection manager is not ready");
+      return manager
+        .getConnectionsForOpenProject(projectId)
+        .map((connection) => connection.getCapabilityConnection());
+    },
     getOpenProjectAnchorState: (connectionId, workPackageId) =>
       storage.getOpenProjectAnchorState(connectionId, workPackageId),
   });
