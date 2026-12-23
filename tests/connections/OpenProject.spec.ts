@@ -855,7 +855,8 @@ describe("OpenProjectConnection", () => {
     );
   });
 
-  it("routes bare custom prefix commands without a reply", async () => {
+  const commandPrefixes = ["!op_large", "!openproject dev-large-child"];
+  it.each(commandPrefixes)("routes commands with prefix %s", async (prefix) => {
     const otherConnection = createConnectionState({
       commandPrefix: "!openproject dev-work-package-sharing ",
     });
@@ -864,7 +865,7 @@ describe("OpenProjectConnection", () => {
       commandPrefix: "!openproject other-project",
     });
     await connection.provisionerUpdateConfig("@alice:example.test", {
-      commandPrefix: "!op_large",
+      commandPrefix: prefix,
     });
     const manager = new ConnectionManager(
       connection["as"],
@@ -884,7 +885,7 @@ describe("OpenProjectConnection", () => {
       .spyOn(connection["workPackageCommandService"], "changeWorkPackageUser")
       .mockResolvedValue(undefined);
     const event = {
-      content: { body: "!op_large assign 51", msgtype: "m.text" as const },
+      content: { body: `${prefix} assign 51`, msgtype: "m.text" as const },
       event_id: "$assign-command",
       origin_server_ts: Date.now(),
       sender: "@alice:example.test",
@@ -892,6 +893,7 @@ describe("OpenProjectConnection", () => {
       type: "m.room.message",
     };
 
+    expect(await otherConnection.onMessageEvent(event, () => true)).toBe(false);
     const handlers = await manager.getMessageHandlersForRoom(ROOM_ID, event);
     expect(handlers).toHaveLength(1);
     expect(handlers[0].connection).toBe(connection);
@@ -906,7 +908,7 @@ describe("OpenProjectConnection", () => {
 
     const helpEvent = {
       ...event,
-      content: { body: "!op_large help", msgtype: "m.text" as const },
+      content: { body: `${prefix} help`, msgtype: "m.text" as const },
     };
     const helpHandlers = await manager.getMessageHandlersForRoom(
       ROOM_ID,
@@ -944,47 +946,6 @@ describe("OpenProjectConnection", () => {
       undefined,
       String(WORK_PACKAGE.id),
       "resolved in release",
-    );
-  });
-
-  it("routes a project-scoped command past a different OpenProject connection", async () => {
-    const firstConnection = createConnectionState({
-      commandPrefix: "!openproject dev-work-package-sharing",
-    });
-    const matchingConnection = createConnectionState({
-      url: `${BASE_URL}projects/2`,
-      commandPrefix: "!openproject dev-large-child",
-    });
-    const assign = vi
-      .spyOn(
-        matchingConnection["workPackageCommandService"],
-        "changeWorkPackageUser",
-      )
-      .mockResolvedValue(undefined);
-    const commandEvent = {
-      content: {
-        body: "!openproject dev-large-child assign 51",
-        msgtype: "m.text" as const,
-      },
-      event_id: "$assign-project-command",
-      origin_server_ts: Date.now(),
-      sender: "@alice:example.test",
-      state_key: undefined,
-      type: "m.room.message",
-    };
-
-    expect(await firstConnection.onMessageEvent(commandEvent, () => true)).toBe(
-      false,
-    );
-    expect(
-      await matchingConnection.onMessageEvent(commandEvent, () => true),
-    ).toBe(true);
-    expect(assign).toHaveBeenCalledWith(
-      "assignee",
-      "@alice:example.test",
-      undefined,
-      "51",
-      undefined,
     );
   });
 

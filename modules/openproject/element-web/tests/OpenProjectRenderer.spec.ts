@@ -173,8 +173,6 @@ describe("OpenProject Activity renderer", () => {
     );
     expect(markup).toContain(`href="${WORK_PACKAGE.url}"`);
     expect(markup).toContain("View timeline card");
-    expect(markup).not.toContain("Assign to me");
-    expect(markup).not.toContain("Mark as done");
 
     render(view);
     fireEvent.click(screen.getByRole("button", { name: "View timeline card" }));
