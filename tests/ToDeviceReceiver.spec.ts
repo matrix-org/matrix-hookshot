@@ -10,8 +10,12 @@ import {
   HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE,
   HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
   HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+  type HookshotIntegrationId,
 } from "../src/ToDeviceProtocol";
-import { HookshotToDeviceReceiver } from "../src/ToDeviceReceiver";
+import {
+  HookshotCapabilityEndpoint,
+  HookshotToDeviceReceiver,
+} from "../src/ToDeviceReceiver";
 
 const sender = "@alice:example.org";
 const botUserId = "@hookshot:example.org";
@@ -55,10 +59,22 @@ function makeEvent(
 function createReceiver(
   appservice: FakeAppservice,
   options: ConstructorParameters<typeof HookshotToDeviceReceiver>[2] = {},
+  integrations: ReadonlyMap<
+    HookshotIntegrationId,
+    HookshotCapabilityEndpoint
+  > = new Map([
+    [
+      "openproject",
+      {
+        botUserId,
+        probeHandler: vi.fn().mockResolvedValue({ result: "unavailable" }),
+      },
+    ],
+  ]),
 ): HookshotToDeviceReceiver {
   return new HookshotToDeviceReceiver(
     appservice as unknown as Appservice,
-    new Map([["openproject", botUserId]]),
+    integrations,
     options,
   );
 }
@@ -85,6 +101,79 @@ describe("Hookshot to-device receiver", () => {
         },
       },
     );
+  });
+
+  it("delivers capability actions to only the requesting device", async () => {
+    const appservice = new FakeAppservice();
+    const receiver = createReceiver(
+      appservice,
+      {},
+      new Map([
+        [
+          "openproject",
+          {
+            botUserId,
+            probeHandler: vi.fn().mockResolvedValue({
+              result: "ok",
+              connection: "connected",
+              actions: [
+                {
+                  id: "assign_self",
+                  label: "Assign to me",
+                  command: "!openproject project assign 17",
+                },
+              ],
+            }),
+          },
+        ],
+      ]),
+    );
+
+    await receiver.handleToDeviceEvent(makeEvent());
+
+    expect(appservice.sendToDevices).toHaveBeenCalledWith(
+      HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
+      {
+        [sender]: {
+          ELEMENTDEVICE: {
+            v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+            request_id: validRequest.request_id,
+            integration_id: validRequest.integration_id,
+            result: "ok",
+            connection: "connected",
+            actions: [
+              {
+                id: "assign_self",
+                label: "Assign to me",
+                command: "!openproject project assign 17",
+              },
+            ],
+          },
+        },
+      },
+    );
+  });
+
+  it("dispatches only to the selected bot", async () => {
+    const appservice = new FakeAppservice();
+    const handler = vi.fn().mockResolvedValue({ result: "ok" });
+    const receiver = createReceiver(
+      appservice,
+      {},
+      new Map([["openproject", { botUserId, probeHandler: handler }]]),
+    );
+
+    await receiver.handleToDeviceEvent(
+      makeEvent(validRequest, { to_user_id: "@other:example.org" }),
+    );
+    expect(handler).not.toHaveBeenCalled();
+    await receiver.handleToDeviceEvent(makeEvent());
+    expect(handler).toHaveBeenCalledOnce();
+    expect(handler).toHaveBeenCalledWith(validRequest, {
+      sender,
+      recipientBotUserId: botUserId,
+    });
+    expect(appservice.sendToDevices).toHaveBeenCalledOnce();
   });
 
   it("subscribes only to appservice to-device events and unsubscribes", async () => {
