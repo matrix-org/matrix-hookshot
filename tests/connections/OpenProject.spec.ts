@@ -27,12 +27,14 @@ import { createOpenProjectProbeHandler } from "../../src/openproject/CapabilityP
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../../src/openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 import {
   HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
   type HookshotCapabilitiesProbeRequest,
 } from "../../src/ToDeviceProtocol";
 import { AppserviceMock } from "../utils/AppserviceMock";
+import { GrantRejectedError } from "../../src/grants/GrantCheck";
+import { OpenProjectGrantChecker } from "../../src/openproject/GrantChecker";
 import { BASE_URL, WORK_PACKAGE } from "../openproject/WorkPackageFixtures";
 import {
   formatWorkPackageActivityForMatrix,
@@ -61,6 +63,7 @@ function createConnection(
   intentOverride?: Intent,
   storageOverride?: InstantiateConnectionOpts["storage"],
   tokenStoreOverride?: UserTokenStore,
+  baseUrl = BASE_URL.href,
 ) {
   const appservice = AppserviceMock.create();
   const intent =
@@ -69,7 +72,7 @@ function createConnection(
   intent.underlyingClient.sendEvent = vi.fn().mockResolvedValue("$sent");
   const config = {
     openProject: new BridgeOpenProjectConfig({
-      baseUrl: BASE_URL.href,
+      baseUrl,
       webhook: { secret: "secret" },
     }),
     messaging,
@@ -101,7 +104,7 @@ function createConnection(
         } as unknown as InstantiateConnectionOpts["storage"]),
     },
   );
-  return { connection, intent };
+  return { connection, intent, appservice };
 }
 
 function createConnectionState(
@@ -175,11 +178,15 @@ function expectBadValue(state: Record<string, unknown>): void {
 }
 
 describe("OpenProjectConnection", () => {
-  it.each(["http", "https"])(
-    "uses the same %s OpenProject state key for add and remove",
-    async (scheme) => {
+  it.each([
+    ["http", ""],
+    ["https", ""],
+    ["https", "openproject/"],
+  ])(
+    "uses the same %s OpenProject state key for add and remove with prefix %s",
+    async (scheme, prefix) => {
       const appservice = AppserviceMock.create();
-      const baseUrl = `${scheme}://openproject.example/`;
+      const baseUrl = `${scheme}://openproject.example/${prefix}`;
       const projectUrl = `${baseUrl}projects/1`;
       const inputUrl = `${projectUrl}/work_packages/42`;
       const config = {
@@ -211,7 +218,7 @@ describe("OpenProjectConnection", () => {
           as: appservice,
           intent: appservice.botIntent,
           config,
-          getIntegrationBotForService: () => ({
+          getBotUserForService: () => ({
             userId: appservice.botIntent.userId,
             intent: appservice.botIntent,
           }),
@@ -334,7 +341,7 @@ describe("OpenProjectConnection", () => {
         as: appservice,
         intent: appservice.botIntent,
         config,
-        getIntegrationBotForService: () => ({
+        getBotUserForService: () => ({
           userId: selectedIntent.userId,
           intent: selectedIntent,
         }),
@@ -385,7 +392,7 @@ describe("OpenProjectConnection", () => {
         as: appservice,
         intent: appservice.botIntent,
         config,
-        getIntegrationBotForService: () => ({
+        getBotUserForService: () => ({
           userId: selectedIntent.userId,
           intent: selectedIntent,
         }),
@@ -444,6 +451,12 @@ describe("OpenProjectConnection", () => {
     );
     expect(help.body).toContain(" - `!openproject help` - This help text");
     expect(help.body).toContain(
+      " - `!openproject <projectId> timeline add <workPackageId>` - Add a work package to the timeline",
+    );
+    expect(help.body).toContain(
+      " - `!openproject timeline add` (reply to a work package) - Add a work package to the timeline",
+    );
+    expect(help.body).toContain(
       " - `!openproject <projectId> timeline remove <workPackageId>` - Remove a work package from the timeline",
     );
     expect(help.body).toContain(
@@ -453,6 +466,64 @@ describe("OpenProjectConnection", () => {
       "<code>!openproject &lt;projectId&gt; priority &lt;workPackageId&gt; &lt;priority&gt;</code>",
     );
   });
+
+  it.each(["add", "remove"] as const)(
+    "routes timeline %s replies to activity messages",
+    async (command) => {
+      const connection = createConnectionState({
+        commandPrefix: "!openproject demo-project",
+      });
+      const reply = new RoomEvent({
+        content: formatWorkPackageActivityForMatrix(WORK_PACKAGE, BASE_URL, [
+          "updated the subject",
+        ]),
+        event_id: "$activity",
+        room_id: ROOM_ID,
+        origin_server_ts: Date.now(),
+        sender: "@hookshot:example.test",
+        state_key: undefined,
+        type: "m.room.message",
+      });
+      connection["intent"].underlyingClient.getEvent = vi
+        .fn()
+        .mockResolvedValue(reply);
+      const add = vi
+        .spyOn(connection["timelineCommandService"], "addTimelineWorkPackage")
+        .mockResolvedValue(undefined);
+      const remove = vi
+        .spyOn(
+          connection["timelineCommandService"],
+          "removeTimelineWorkPackage",
+        )
+        .mockResolvedValue(undefined);
+      const commandEvent = {
+        content: {
+          body: `!openproject timeline ${command}`,
+          "m.relates_to": { "m.in_reply_to": { event_id: "$activity" } },
+          msgtype: "m.text" as const,
+        },
+        event_id: "$command",
+        origin_server_ts: Date.now(),
+        sender: "@alice:example.test",
+        state_key: undefined,
+        type: "m.room.message",
+      };
+
+      expect(await connection.onMessageEvent(commandEvent, () => true)).toBe(
+        true,
+      );
+      if (command === "add") {
+        expect(add).toHaveBeenCalledWith(
+          "@alice:example.test",
+          String(WORK_PACKAGE.id),
+        );
+        expect(remove).not.toHaveBeenCalled();
+      } else {
+        expect(remove).toHaveBeenCalledWith(String(WORK_PACKAGE.id));
+        expect(add).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it("uses the connection bot to resolve a timeline reply", async () => {
     const connection = createConnectionState({
@@ -1715,7 +1786,7 @@ describe("OpenProjectConnection", () => {
       expect(storage.deleteOpenProjectAnchorStates).toHaveBeenCalledOnce(),
     );
     await expect(probe(request, context)).resolves.toEqual({
-      result: "not_authorized",
+      result: "not_active",
     });
     expect(getOpenProjectAnchorState).toHaveBeenCalledTimes(2);
 
@@ -1726,7 +1797,7 @@ describe("OpenProjectConnection", () => {
     );
     expect(manager.getConnectionsForOpenProject(1)).toEqual([]);
     await expect(probe(request, context)).resolves.toEqual({
-      result: "not_authorized",
+      result: "not_active",
     });
   });
 
@@ -1738,9 +1809,11 @@ describe("OpenProjectConnection", () => {
     const selectedIntent = appservice.getIntentForUserId(
       "@hookshot_openproject:example.test",
     );
+    const baseUrl = `${BASE_URL}openproject/`;
+    const projectUrl = `${baseUrl}projects/1`;
     const config = {
       openProject: new BridgeOpenProjectConfig({
-        baseUrl: BASE_URL.href,
+        baseUrl,
         webhook: { secret: "secret" },
       }),
       messaging: new BridgeConfigMessaging(),
@@ -1754,7 +1827,7 @@ describe("OpenProjectConnection", () => {
     const result = await OpenProjectConnection.provisionConnection(
       ROOM_ID,
       "@alice:example.test",
-      { url: PROJECT_URL },
+      { url: `${projectUrl}/work_packages/42?tab=overview` },
       {
         as: appservice,
         intent: requestedIntent,
@@ -1764,7 +1837,7 @@ describe("OpenProjectConnection", () => {
         messageClient: undefined as never,
         storage: {} as InstantiateConnectionOpts["storage"],
         getAllConnectionsOfType: () => [],
-        getIntegrationBotForService: () => ({
+        getBotUserForService: () => ({
           userId: selectedIntent.userId,
           intent: selectedIntent,
         }),
@@ -1773,6 +1846,7 @@ describe("OpenProjectConnection", () => {
     );
 
     expect(result.connection.botUserId).toBe(selectedIntent.userId);
+    expect(result.connection.stateKey).toBe(projectUrl);
     expect(requestedIntent.sentEvents).toHaveLength(0);
     expect(result.connection.getProvisionerDetails().config.anchors).toEqual(
       [],
@@ -1817,7 +1891,7 @@ describe("OpenProjectConnection", () => {
         messageClient: undefined as never,
         storage: {} as InstantiateConnectionOpts["storage"],
         getAllConnectionsOfType: () => [],
-        getIntegrationBotForService: () => ({ userId: intent.userId, intent }),
+        getBotUserForService: () => ({ userId: intent.userId, intent }),
         isBotUserInRoom: () => true,
       },
     );
@@ -1855,7 +1929,7 @@ describe("OpenProjectConnection", () => {
           messageClient: undefined as never,
           storage: {} as InstantiateConnectionOpts["storage"],
           getAllConnectionsOfType: () => [],
-          getIntegrationBotForService: () => ({
+          getBotUserForService: () => ({
             userId: selectedIntent.userId,
             intent: selectedIntent,
           }),
@@ -1932,10 +2006,43 @@ describe("OpenProjectConnection", () => {
       expectBadValue(state);
     });
 
-    it("rejects a URL without a project ID", () => {
-      expect(() =>
-        createConnectionState({ url: `${BASE_URL}not-a-project` }),
-      ).toThrow("URL for project doesnt contain a project ID");
+    it.each([
+      "not-a-project",
+      "other/projects/1",
+      "projects/1abc",
+      "projects/0",
+      "projects/9007199254740992",
+    ])("rejects malformed project path %s", (path) => {
+      expectBadValue({ url: `${BASE_URL}${path}` });
+    });
+
+    it("validates project paths against the configured prefix", () => {
+      const baseUrl = `${BASE_URL}openproject/`;
+      expect(
+        createConnection(
+          { url: `${baseUrl}projects/1` },
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          baseUrl,
+        ).connection.projectId,
+      ).toBe(1);
+      for (const url of [
+        `${BASE_URL}projects/1`,
+        `${BASE_URL}openproject-other/projects/1`,
+      ]) {
+        expect(() =>
+          createConnection(
+            { url },
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            baseUrl,
+          ),
+        ).toThrow(ApiError);
+      }
     });
 
     it.each([
@@ -2216,5 +2323,60 @@ describe("OpenProjectConnection", () => {
       connection.getProvisionerDetails().config.completionStatusOptionId,
     ).toBe("99");
     sendStateEventSpy.mockRestore();
+  });
+});
+
+describe("OpenProjectConnection grants", () => {
+  const OTHER_USER = "@bob:example.test";
+  const OTHER_PROJECT_URL = `${BASE_URL}projects/2`;
+
+  it("checks the grant when a state update changes the project", async () => {
+    const { connection, appservice, intent } = createConnection();
+    await new OpenProjectGrantChecker(
+      appservice,
+      intent,
+      {} as UserTokenStore,
+      BASE_URL,
+    ).grantConnection(ROOM_ID, { url: PROJECT_URL });
+    await expect(
+      connection.onStateUpdate({
+        content: { url: OTHER_PROJECT_URL, events: ["work_package:updated"] },
+        event_id: "$state",
+        origin_server_ts: 0,
+        sender: OTHER_USER,
+        state_key: "state-key",
+        type: OpenProjectConnection.CanonicalEventType,
+      }),
+    ).rejects.toBeInstanceOf(GrantRejectedError);
+    expect(connection.getProvisionerDetails().config.url).toBe(PROJECT_URL);
+  });
+
+  it("will fall back to checking the sender's OpenProject access", async () => {
+    const appservice = AppserviceMock.create();
+    const getProject = vi.fn(async () => ({}));
+    const tokenStore = {
+      getOpenProjectForUser: async (userId: string) =>
+        userId === USER_ID ? { getProject } : null,
+    } as unknown as UserTokenStore;
+    const checker = new OpenProjectGrantChecker(
+      appservice,
+      appservice.botIntent,
+      tokenStore,
+      BASE_URL,
+    );
+
+    await expect(
+      checker.assertConnectionGranted(
+        ROOM_ID,
+        { url: OTHER_PROJECT_URL },
+        OTHER_USER,
+      ),
+    ).rejects.toBeInstanceOf(GrantRejectedError);
+    await checker.assertConnectionGranted(
+      ROOM_ID,
+      { url: OTHER_PROJECT_URL },
+      USER_ID,
+    );
+    expect(getProject).toHaveBeenCalledWith(2);
   });
 });

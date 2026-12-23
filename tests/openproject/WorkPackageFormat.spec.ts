@@ -17,7 +17,7 @@ import {
   OPENPROJECT_ANCHOR_STATE_INACTIVE,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
   OPENPROJECT_ACTIVITY_EVENT_KIND,
-} from "../../src/openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 import { BASE_URL, WORK_PACKAGE } from "./WorkPackageFixtures";
 
 type WorkPackageChanges = {
@@ -127,8 +127,7 @@ describe("OpenProject Matrix formatter", () => {
       }),
     ).toEqual({
       ...formatWorkPackageForMatrix(WORK_PACKAGE, BASE_URL),
-      "org.matrix.matrix-hookshot.openproject.schema_version":
-        OPENPROJECT_EVENT_SCHEMA_VERSION,
+      "org.matrix.matrix-hookshot.openproject.schema_version": "1.0.0",
       "org.matrix.matrix-hookshot.openproject.event_kind":
         OPENPROJECT_ANCHOR_EVENT_KIND,
       "org.matrix.matrix-hookshot.openproject.anchor_state":
@@ -237,7 +236,7 @@ describe("OpenProject fallback formatter", () => {
     });
 
     expect(formatWorkPackageFallback(workPackage, BASE_URL)).toBe(
-      'Work package [50](https://openproject.example/projects/demo-project/work_packages/50): "Build the bridge" — added to the timeline',
+      'Work package [50](https://openproject.example/projects/demo-project/work_packages/50): "Build the bridge"',
     );
   });
 
@@ -253,7 +252,7 @@ describe("OpenProject fallback formatter", () => {
       OPENPROJECT_ANCHOR_STATE_INACTIVE,
     );
     expect(fallback).toBe(
-      'Work package [50](https://openproject.example/projects/demo-project/work_packages/50): "Build the bridge" — removed from the timeline',
+      'Work package [50](https://openproject.example/projects/demo-project/work_packages/50): "Build the bridge" — This card is no longer being updated.',
     );
   });
 });
@@ -266,7 +265,7 @@ describe("OpenProject versioned message content", () => {
 
     expect(content).toMatchObject({
       msgtype: "m.notice",
-      body: expect.stringContaining("added to the timeline"),
+      body: expect.stringContaining("Build the bridge"),
       "org.matrix.matrix-hookshot.openproject.schema_version":
         OPENPROJECT_EVENT_SCHEMA_VERSION,
       "org.matrix.matrix-hookshot.openproject.event_kind":
@@ -314,7 +313,7 @@ describe("OpenProject versioned message content", () => {
     expect(content["org.matrix.matrix-hookshot.openproject.anchor_state"]).toBe(
       OPENPROJECT_ANCHOR_STATE_INACTIVE,
     );
-    expect(content.body).toContain("removed from the timeline");
+    expect(content.body).toContain("This card is no longer being updated.");
   });
 
   it("builds a complete active anchor replacement", () => {
@@ -330,7 +329,7 @@ describe("OpenProject versioned message content", () => {
 
     expect(content).toEqual({
       msgtype: "m.notice",
-      body: newContent.body,
+      body: `* ${newContent.body}`,
       "m.new_content": newContent,
       "m.relates_to": {
         rel_type: "m.replace",
@@ -360,7 +359,7 @@ describe("OpenProject versioned message content", () => {
 
     expect(content).toMatchObject({
       msgtype: "m.notice",
-      body: inactiveContent.body,
+      body: `* ${inactiveContent.body}`,
       "m.relates_to": {
         rel_type: "m.replace",
         event_id: "$original-anchor",
@@ -379,7 +378,7 @@ describe("OpenProject versioned message content", () => {
       ],
     ).not.toBe("$original-anchor");
     expect(content["m.new_content"].body).toContain(
-      "removed from the timeline",
+      "This card is no longer being updated.",
     );
   });
 
@@ -401,7 +400,7 @@ describe("OpenProject versioned message content", () => {
 
     expect(content).toMatchObject({
       msgtype: "m.notice",
-      body: `Work package [50](https://openproject.example/projects/demo-project/work_packages/50): "Build the bridge" — removed from the timeline`,
+      body: `* Work package [50](https://openproject.example/projects/demo-project/work_packages/50): "Build the bridge" — This card is no longer being updated.`,
       "m.relates_to": {
         rel_type: "m.replace",
         event_id: "$original-anchor",
@@ -409,7 +408,7 @@ describe("OpenProject versioned message content", () => {
     });
     expect(inactiveContent).toMatchObject({
       msgtype: "m.notice",
-      body: 'Work package [50](https://openproject.example/projects/demo-project/work_packages/50): "Build the bridge" — removed from the timeline',
+      body: 'Work package [50](https://openproject.example/projects/demo-project/work_packages/50): "Build the bridge" — This card is no longer being updated.',
       "org.matrix.matrix-hookshot.openproject.anchor_state":
         OPENPROJECT_ANCHOR_STATE_INACTIVE,
       "org.matrix.matrix-hookshot.openproject.snapshot_id": NEXT_SNAPSHOT_ID,

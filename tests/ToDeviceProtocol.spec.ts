@@ -1,3 +1,4 @@
+import { isMatrixUserId } from "@matrix-hookshot/common/identifiers";
 import { describe, expect, it } from "vitest";
 import {
   isHookshotCapabilitiesProbeRequest,
@@ -6,12 +7,11 @@ import {
   HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
   HOOKSHOT_INTEGRATION_IDS,
   type HookshotIntegrationId,
-  isMatrixUserId,
 } from "../src/ToDeviceProtocol";
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../src/openproject/Schema";
+} from "@matrix-hookshot/common/openproject";
 
 const validRequest = {
   v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
@@ -196,7 +196,7 @@ describe("Hookshot Step 0 to-device protocol", () => {
       ).toBe(false);
     });
 
-    it.each(["not_connected", "not_authorized", "unavailable"])(
+    it.each(["not_connected", "not_authorized", "not_active", "unavailable"])(
       "accepts a safe %s result",
       (result) => {
         expect(
@@ -268,6 +268,36 @@ describe("Hookshot Step 0 to-device protocol", () => {
   });
 
   describe("anchor markers", () => {
+    it.each([
+      ["1.0.0", true],
+      ["1.9.3", true],
+      ["1.2.0+build.5", true],
+      [1, true],
+      [1.5, false],
+      [-1, false],
+      [Number.MAX_SAFE_INTEGER + 1, false],
+      ["2.0.0", false],
+      ["0.9.0", false],
+      ["1.2.0-rc.1", false],
+      ["1.02.0", false],
+      ["1.0", false],
+      [2, false],
+      [null, false],
+    ])("checks schema compatibility for %s", (version, compatible) => {
+      expect(
+        isVersionedHookshotAnchorEventContent(
+          {
+            "org.matrix.matrix-hookshot.openproject.schema_version": version,
+            "org.matrix.matrix-hookshot.openproject.event_kind":
+              OPENPROJECT_ANCHOR_EVENT_KIND,
+          },
+          "openproject",
+          "^1.0.0",
+          OPENPROJECT_ANCHOR_EVENT_KIND,
+        ),
+      ).toBe(compatible);
+    });
+
     it("accepts versioned anchors for declared integrations", () => {
       const integrationId = "openproject";
       const namespace = `org.matrix.matrix-hookshot.${integrationId}`;
@@ -280,7 +310,7 @@ describe("Hookshot Step 0 to-device protocol", () => {
         isVersionedHookshotAnchorEventContent(
           anchor,
           integrationId,
-          OPENPROJECT_EVENT_SCHEMA_VERSION,
+          "^1.0.0",
           OPENPROJECT_ANCHOR_EVENT_KIND,
         ),
       ).toBe(true);
@@ -298,10 +328,51 @@ describe("Hookshot Step 0 to-device protocol", () => {
         isVersionedHookshotAnchorEventContent(
           anchor,
           "openproject",
-          OPENPROJECT_EVENT_SCHEMA_VERSION,
+          "^1.0.0",
           OPENPROJECT_ANCHOR_EVENT_KIND,
         ),
       ).toBe(false);
+    });
+
+    it("supports an explicit union of schema major versions", () => {
+      for (const version of ["1.4.0", "2.1.0"]) {
+        expect(
+          isVersionedHookshotAnchorEventContent(
+            {
+              "org.matrix.matrix-hookshot.openproject.schema_version": version,
+              "org.matrix.matrix-hookshot.openproject.event_kind":
+                OPENPROJECT_ANCHOR_EVENT_KIND,
+            },
+            "openproject",
+            "^1.0.0 || ^2.0.0",
+            OPENPROJECT_ANCHOR_EVENT_KIND,
+          ),
+        ).toBe(true);
+      }
+    });
+
+    it("applies the entire semver range to a numeric version", () => {
+      const anchor = {
+        "org.matrix.matrix-hookshot.openproject.schema_version": 1,
+        "org.matrix.matrix-hookshot.openproject.event_kind":
+          OPENPROJECT_ANCHOR_EVENT_KIND,
+      };
+      expect(
+        isVersionedHookshotAnchorEventContent(
+          anchor,
+          "openproject",
+          "^1.1.0",
+          OPENPROJECT_ANCHOR_EVENT_KIND,
+        ),
+      ).toBe(false);
+      expect(
+        isVersionedHookshotAnchorEventContent(
+          anchor,
+          "openproject",
+          "^1.0.0 || ^2.0.0",
+          OPENPROJECT_ANCHOR_EVENT_KIND,
+        ),
+      ).toBe(true);
     });
 
     it.each([
@@ -309,8 +380,7 @@ describe("Hookshot Step 0 to-device protocol", () => {
       [
         "the wrong schema version",
         {
-          "org.matrix.matrix-hookshot.openproject.schema_version":
-            OPENPROJECT_EVENT_SCHEMA_VERSION + 1,
+          "org.matrix.matrix-hookshot.openproject.schema_version": "2.0.0",
           "org.matrix.matrix-hookshot.openproject.event_kind":
             OPENPROJECT_ANCHOR_EVENT_KIND,
         },
@@ -331,7 +401,7 @@ describe("Hookshot Step 0 to-device protocol", () => {
         isVersionedHookshotAnchorEventContent(
           value,
           integrationId as HookshotIntegrationId,
-          OPENPROJECT_EVENT_SCHEMA_VERSION,
+          "^1.0.0",
           OPENPROJECT_ANCHOR_EVENT_KIND,
         ),
       ).toBe(false);

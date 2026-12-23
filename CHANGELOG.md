@@ -1,3 +1,33 @@
+# 7.7.0 (2026-12-17)
+
+**This release is a security release, it is highly advisable to upgrade immediately**
+
+This release contains fixes for:
+
+- GHSA-3284-7m7p-8pj9
+- GHSA-xmj9-hvf2-3v9j
+- GHSA-rfwx-9f66-wp48
+- GHSA-hxwc-6wgj-98cj
+- ELEMENTSEC-2026-1905
+
+Please do note the notice in **Deprecations and Removals**. 
+
+## Features
+
+- Add generic Matrix to-device capability-probe transport for integrations. ([\#1409](https://github.com/matrix-org/matrix-hookshot/issues/1409))
+
+## Bugfixes
+
+- Fix GitHub issue rooms (`#github_<owner>_<repo>_<issue>`) being created without a working connection. Thanks to @lampholder! ([\#1459](https://github.com/matrix-org/matrix-hookshot/issues/1459))
+- Fix GitHub ghost users failing on current Synapse versions, which broke issue and discussion rooms. ([\#1461](https://github.com/matrix-org/matrix-hookshot/issues/1461))
+- Fix bridged GitHub and GitLab comments and new GitHub discussion rooms failing with an `emojify` error. ([\#1462](https://github.com/matrix-org/matrix-hookshot/issues/1462))
+
+## Deprecations and Removals
+
+- Webhook payloads sent to `/` are now rejected outright. System administrators should be
+  using the new paths documented for each service in [the documentation](https://matrix-org.github.io/matrix-hookshot/latest/setup). ([\#1476](https://github.com/matrix-org/matrix-hookshot/issues/1476))
+
+
 # 7.6.2 (2026-11-11)
 
 ## Internal Changes

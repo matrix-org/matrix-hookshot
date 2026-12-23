@@ -14,9 +14,8 @@ import {
 } from "../src/capabilities/OpenProjectCapabilityClient";
 import {
   OPENPROJECT_ANCHOR_STATE_INACTIVE,
-  OPENPROJECT_EVENT_SCHEMA_VERSION,
   OPENPROJECT_ACTIVITY_EVENT_KIND,
-} from "../src/schema/OpenProjectSchema";
+} from "@matrix-hookshot/common/openproject";
 import { activeAnchorContent } from "./fixtures/OpenProjectContractFixtures";
 import { MockProfile, MockToDeviceApi } from "./helpers/MockToDeviceApi";
 
@@ -147,8 +146,7 @@ describe("OpenProjectCapabilityClient", () => {
     expect(
       isOpenProjectAnchorContent({
         ...anchorContent,
-        "org.matrix.matrix-hookshot.openproject.schema_version":
-          OPENPROJECT_EVENT_SCHEMA_VERSION + 1,
+        "org.matrix.matrix-hookshot.openproject.schema_version": "2.0.0",
       }),
     ).toBe(false);
     expect(
@@ -240,6 +238,39 @@ describe("OpenProjectCapabilityClient", () => {
         connection: undefined,
       }),
     ).toBe(false);
+  });
+
+  it.each([
+    ["1.3.0", true],
+    ["1.0.1+build.2", true],
+    [1, true],
+    [1.5, false],
+    ["2.0.0", false],
+    ["1.0.0-rc.1", false],
+    ["1.01.0", false],
+    [null, false],
+  ])("checks anchor schema version %s", (version, compatible) => {
+    expect(
+      isOpenProjectAnchorContent({
+        ...anchorContent,
+        "org.matrix.matrix-hookshot.openproject.schema_version": version,
+      }),
+    ).toBe(compatible);
+  });
+
+  it.each([
+    ["1.0.0", true],
+    ["1.3.0", true],
+    ["2.0.0", false],
+  ])("checks activity schema version %s", (version, compatible) => {
+    expect(
+      isOpenProjectActivityContent({
+        ...anchorContent,
+        "org.matrix.matrix-hookshot.openproject.event_kind":
+          OPENPROJECT_ACTIVITY_EVENT_KIND,
+        "org.matrix.matrix-hookshot.openproject.schema_version": version,
+      }),
+    ).toBe(compatible);
   });
 
   it("subscribes before sending the version 1 probe to the wildcard device", async () => {

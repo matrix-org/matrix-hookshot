@@ -27,6 +27,7 @@ import { BaseConnection, removeConnectionState } from "./BaseConnection";
 import { ConnectionType } from "./type";
 import { BridgeConfigGitHub } from "../config/sections";
 import { getStringHeader } from "../util/axios";
+import { GitHubGrantChecker } from "../github/GrantChecker";
 
 export interface GitHubIssueConnectionState {
   org: string;
@@ -86,6 +87,7 @@ export class GitHubIssueConnection
       tokenStore,
       commentProcessor,
       messageClient,
+      isStatic,
     }: InstantiateConnectionOpts,
   ) {
     if (!github || !config.github) {
@@ -103,6 +105,11 @@ export class GitHubIssueConnection
       github,
       config.github,
     );
+    if (!isStatic) {
+      // Syncing reads the issue using the GitHub App's credentials, so the grant
+      // must be verified before any issue content is sent into the room.
+      await issue.ensureGrant(event.sender);
+    }
     await issue.syncIssueState();
     return issue;
   }
@@ -212,6 +219,25 @@ export class GitHubIssueConnection
     private config: BridgeConfigGitHub,
   ) {
     super(roomId, stateKey, GitHubIssueConnection.CanonicalEventType);
+    this.grantChecker = new GitHubGrantChecker(this.as, this.tokenStore);
+  }
+
+  private readonly grantChecker: GitHubGrantChecker;
+
+  private get grantKey() {
+    return {
+      org: this.org,
+      repo: this.repo,
+      issue: this.issueNumber.toString(),
+    };
+  }
+
+  public async ensureGrant(sender?: string) {
+    await this.grantChecker.assertConnectionGranted(
+      this.roomId,
+      this.grantKey,
+      sender,
+    );
   }
 
   public isInterestedInStateEvent(eventType: string, stateKey: string) {
@@ -479,6 +505,7 @@ export class GitHubIssueConnection
 
   public async onRemove() {
     log.info(`Removing ${this.toString()} for ${this.roomId}`);
+    await this.grantChecker.ungrantConnection(this.roomId, this.grantKey);
     await removeConnectionState(
       this.intent.underlyingClient,
       this.roomId,
@@ -492,6 +519,7 @@ export class GitHubIssueConnection
   }
 
   public async migrateToNewRoom(newRoomId: string): Promise<void> {
+    await this.grantChecker.grantConnection(newRoomId, this.grantKey);
     // Copy across state
     await this.intent.underlyingClient.sendStateEvent(
       newRoomId,
