@@ -1,3 +1,4 @@
+import { isMatrixUserId } from "@matrix-hookshot/common/identifiers";
 import { Appservice, type IAppserviceToDeviceEvent } from "matrix-bot-sdk";
 import { Logger } from "matrix-appservice-bridge";
 import QuickLRU from "@alloc/quick-lru";
@@ -22,7 +23,6 @@ import {
   isHookshotCapabilitiesProbeRequest,
   isHookshotLoginStartRequest,
   isHookshotLoginStatusRequest,
-  isMatrixUserId,
 } from "./ToDeviceProtocol";
 
 const DEFAULT_DEDUPLICATION_TTL_MS = 5 * 60 * 1000;

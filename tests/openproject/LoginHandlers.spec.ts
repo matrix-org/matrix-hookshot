@@ -13,8 +13,10 @@ import {
   createOpenProjectLoginStatusHandler,
   OpenProjectLoginHandlerServices,
 } from "../../src/openproject/LoginHandlers";
-import { OPENPROJECT_ANCHOR_EVENT_KIND } from "../../src/openproject/Schema";
-import { OPENPROJECT_EVENT_SCHEMA_VERSION } from "../../src/openproject/Schema";
+import {
+  OPENPROJECT_ANCHOR_EVENT_KIND,
+  OPENPROJECT_EVENT_SCHEMA_VERSION,
+} from "@matrix-hookshot/common/openproject";
 import type { OpenProjectAnchorState } from "../../src/openproject/State";
 
 const sender = "@alice:example.org";

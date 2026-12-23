@@ -5,7 +5,7 @@ import {
   OPENPROJECT_ANCHOR_STATE_ACTIVE,
   OPENPROJECT_ANCHOR_STATE_INACTIVE,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../../schema/OpenProjectSchema";
+} from "@matrix-hookshot/common/openproject";
 import { AnchorView } from "./AnchorView";
 import {
   completeWorkPackage,
@@ -17,7 +17,7 @@ import type {
   OpenProjectActiveAnchorContent,
   OpenProjectContent,
   OpenProjectInactiveAnchorContent,
-} from "../../models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
 import {
   AnchorMessageViewModel,
   type AnchorViewModel,

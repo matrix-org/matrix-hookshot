@@ -26,9 +26,9 @@ import {
   OPENPROJECT_ANCHOR_STATE_ACTIVE,
   OPENPROJECT_ANCHOR_STATE_INACTIVE,
   OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "../src/schema/OpenProjectSchema";
+} from "@matrix-hookshot/common/openproject";
 import { AnchorMessageViewModel } from "../src/viewmodels/workPackage/AnchorMessageViewModel";
-import type { OpenProjectAnchorContent } from "../src/models/OpenProjectMatrixEventContent";
+import type { OpenProjectAnchorContent } from "@matrix-hookshot/common/openproject";
 import {
   activeAnchorContent,
   activeReplacement,
@@ -37,6 +37,10 @@ import {
 } from "./fixtures/OpenProjectContractFixtures";
 import { OPENPROJECT_WORK_PACKAGE_CREATED_EVENT } from "./fixtures/OpenProjectEventFixtures";
 import { MockProfile, MockToDeviceApi } from "./helpers/MockToDeviceApi";
+
+function withTooltipProvider(children: React.ReactNode) {
+  return React.createElement(TooltipProvider, null, children);
+}
 
 const botUserId = "@hookshot_openproject:example.org";
 
@@ -262,25 +266,25 @@ describe("OpenProject marked anchor path", () => {
     });
     expect(sendComposerMessage).not.toHaveBeenCalled();
   });
-  it("renders the probe result and an unavailable state with retry", async () => {
+  it("retries a failed probe when the retry button is clicked", async () => {
     const { registerMessageRenderer, toDevice, load } =
       createModuleRegistration();
     await load();
-    const [, render] = registerMessageRenderer.mock.calls[0];
-    const rendered = render({ mxEvent: createMarkedAnchorEvent() });
-    toDevice.failOnSendCall(2, new Error("Timed out"));
+    const [, renderMessage] = registerMessageRenderer.mock.calls[0];
+    const rendered = renderMessage({ mxEvent: createMarkedAnchorEvent() });
+    toDevice.failOnSendCall(1, new Error("Timed out"));
     const vm = new AnchorMessageViewModel(rendered.props);
-    const markup = () =>
-      renderToStaticMarkup(
-        React.createElement(
-          TooltipProvider,
-          undefined,
-          React.createElement(AnchorView, { vm }),
-        ),
-      );
+    const view = render(
+      withTooltipProvider(React.createElement(AnchorView, { vm })),
+    );
 
-    expect(markup()).toContain("Checking OpenProject connection...");
-    const requestId = toDevice.sentMessages[0].content.request_id as string;
+    const retry = await screen.findByRole("button", {
+      name: "OpenProject connection unavailable. Click to retry.",
+    });
+    fireEvent.click(retry);
+    expect(toDevice.sendMessage).toHaveBeenCalledTimes(2);
+
+    const requestId = toDevice.sentMessages[1].content.request_id as string;
     toDevice.deliver(HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE, {
       type: HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
       sender: botUserId,
@@ -291,17 +295,48 @@ describe("OpenProject marked anchor path", () => {
         result: "ok",
       },
     });
-    await vi.waitFor(() => {
-      expect(markup()).toContain("OpenProject connection verified.");
+    expect(
+      await screen.findByRole("button", {
+        name: "OpenProject connection verified.",
+      }),
+    ).toBeTruthy();
+    view.unmount();
+    vm.dispose();
+  });
+
+  it("shows the inactive anchor view when the probe reports not active", async () => {
+    const { registerMessageRenderer, toDevice, load } =
+      createModuleRegistration();
+    await load();
+    const [, renderMessage] = registerMessageRenderer.mock.calls[0];
+    const rendered = renderMessage({ mxEvent: createMarkedAnchorEvent() });
+    const vm = new AnchorMessageViewModel(rendered.props);
+    const view = render(
+      withTooltipProvider(React.createElement(AnchorView, { vm })),
+    );
+    const requestId = toDevice.sentMessages[0].content.request_id as string;
+
+    toDevice.deliver(HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE, {
+      type: HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
+      sender: botUserId,
+      content: {
+        v: 1,
+        request_id: requestId,
+        integration_id: "openproject",
+        result: "not_active",
+      },
     });
 
-    vm.retry();
-    await vi.waitFor(() => {
-      expect(markup()).toContain(
-        "OpenProject connection unavailable. Click to retry.",
-      );
-    });
-    expect(toDevice.sendMessage).toHaveBeenCalledTimes(2);
+    expect(
+      await screen.findByText(/This card is no longer being updated/),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Demo project · #50" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("This is a task")).toBeNull();
+    expect(screen.queryByRole("link", { name: "View package" })).toBeNull();
+    expect(vm.getSnapshot()?.anchor.state).toBe("active");
+    view.unmount();
     vm.dispose();
   });
 
@@ -653,7 +688,7 @@ describe("OpenProject marked anchor path", () => {
       isSessionIdentityCurrent: () => true,
     } as never;
     const { rerender } = render(
-      renderAnchor(activeAnchorContent, capabilityClient),
+      withTooltipProvider(renderAnchor(activeAnchorContent, capabilityClient)),
     );
 
     expect(originalSnapshotId).toBe("00000000-0000-4000-8000-000000000001");
@@ -670,7 +705,9 @@ describe("OpenProject marked anchor path", () => {
     expect(probe).toHaveBeenCalledOnce();
 
     expect(activeSnapshotId).not.toBe(originalSnapshotId);
-    rerender(renderAnchor(activeContent, capabilityClient));
+    rerender(
+      withTooltipProvider(renderAnchor(activeContent, capabilityClient)),
+    );
     expect(screen.getByText("Build the updated bridge")).toBeTruthy();
     expect(screen.getByText("Closed")).toBeTruthy();
     expect(
@@ -681,8 +718,12 @@ describe("OpenProject marked anchor path", () => {
     expect(probe).toHaveBeenCalledTimes(2);
 
     expect(inactiveSnapshotId).not.toBe(activeSnapshotId);
-    rerender(renderAnchor(inactiveContent, capabilityClient));
-    expect(screen.getByText(/removed from timeline/)).toBeTruthy();
+    rerender(
+      withTooltipProvider(renderAnchor(inactiveContent, capabilityClient)),
+    );
+    expect(
+      screen.getByText(/This card is no longer being updated/),
+    ).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Demo project · #50" }),
     ).toBeTruthy();

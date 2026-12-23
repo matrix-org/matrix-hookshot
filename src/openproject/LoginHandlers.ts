@@ -50,7 +50,12 @@ export function createOpenProjectLoginStartHandler(
       context,
     );
     if (authorization.status !== "authorized") {
-      return { result: authorization.status };
+      return {
+        result:
+          authorization.status === "not_active"
+            ? "not_authorized"
+            : authorization.status,
+      };
     }
 
     if (!hasLoginPermission(services, context.sender)) {
@@ -77,7 +82,12 @@ export function createOpenProjectLoginStartHandler(
       context,
     );
     if (currentAuthorization.status !== "authorized") {
-      return { result: currentAuthorization.status };
+      return {
+        result:
+          currentAuthorization.status === "not_active"
+            ? "not_authorized"
+            : currentAuthorization.status,
+      };
     }
     if (!hasLoginPermission(services, context.sender)) {
       return { result: "not_authorized" };

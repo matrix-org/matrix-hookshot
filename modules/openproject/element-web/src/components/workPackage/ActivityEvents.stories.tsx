@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ActivityView } from "./ActivityView";
-import type { OpenProjectActivityContent } from "../../models/OpenProjectMatrixEventContent";
+import type { OpenProjectActivityContent } from "@matrix-hookshot/common/openproject";
 import { ActivityMessageViewModel } from "../../viewmodels/workPackage/ActivityMessageViewModel";
 import {
   activityWithActor,

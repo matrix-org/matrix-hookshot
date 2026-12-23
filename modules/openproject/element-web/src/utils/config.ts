@@ -1,7 +1,6 @@
-import { isMatrixUserId } from "./identifiers";
+import { isMatrixUserId } from "@matrix-hookshot/common/identifiers";
+import { OPENPROJECT_INTEGRATION_ID } from "@matrix-hookshot/common/openproject";
 
-/** Integration ID used to find the OpenProject bot in Hookshot configuration. */
-export const OPENPROJECT_INTEGRATION_ID = "openproject";
 /** Maximum accepted length for an authorization URL received over to-device. */
 export const HOOKSHOT_LOGIN_URL_MAX_LENGTH = 4096;
 

@@ -23,7 +23,7 @@ describe("BotUsersManager capability bot selection", () => {
   it("selects the default bot when no dedicated bot is configured", () => {
     const manager = new BotUsersManager(createConfig(), createAppservice());
 
-    expect(manager.getIntegrationBotForService("openproject")?.userId).toBe(
+    expect(manager.getBotUserForService("openproject")?.userId).toBe(
       "@hookshot:example.org",
     );
   });
@@ -40,7 +40,7 @@ describe("BotUsersManager capability bot selection", () => {
       createAppservice(),
     );
 
-    expect(manager.getIntegrationBotForService("openproject")?.userId).toBe(
+    expect(manager.getBotUserForService("openproject")?.userId).toBe(
       "@hookshot_openproject:example.org",
     );
   });
@@ -48,7 +48,7 @@ describe("BotUsersManager capability bot selection", () => {
   it("separates deployment selection from room membership", () => {
     const manager = new BotUsersManager(createConfig(), createAppservice());
     manager.onRoomJoin(
-      manager.getIntegrationBotForService("openproject")!,
+      manager.getBotUserForService("openproject")!,
       "!room:example.org",
     );
 

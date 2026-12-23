@@ -1,4 +1,10 @@
-import { MatrixUser } from "matrix-appservice-bridge";
+import { isVersionInRange } from "@matrix-hookshot/common/version";
+import { OPENPROJECT_INTEGRATION_ID } from "@matrix-hookshot/common/openproject";
+import {
+  isMatrixDeviceId,
+  isMatrixEventId,
+  isMatrixRoomId,
+} from "@matrix-hookshot/common/identifiers";
 
 export const HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE =
   "org.matrix.matrix-hookshot.capabilities.probe";
@@ -21,15 +27,26 @@ const HOOKSHOT_EVENT_NAMESPACE = "org.matrix.matrix-hookshot";
  * Integrations currently supported by the to-device protocol.
  * Other {@link ConnectionType} values can be added as they implement it.
  */
-export const HOOKSHOT_INTEGRATION_IDS = ["openproject"] as const;
+export const HOOKSHOT_INTEGRATION_IDS = [OPENPROJECT_INTEGRATION_ID] as const;
 
 /** Identifies the integration that owns an event and selects its bot. */
 export type HookshotIntegrationId = (typeof HOOKSHOT_INTEGRATION_IDS)[number];
 
+/**
+ * Result of an OpenProject capability probe.
+ *
+ * `ok` means the user has a connected OpenProject account.
+ * `not_connected` means no OpenProject account is connected.
+ * `not_authorized` means the probe could not be authorized.
+ * `not_active` means Hookshot has no matching active anchor record. This may
+ * change if the record is restored.
+ * `unavailable` means the probe could not be completed. It can be retried.
+ */
 export type HookshotProbeResult =
   | "ok"
   | "not_connected"
   | "not_authorized"
+  | "not_active"
   | "unavailable";
 
 export type HookshotLoginStartResult =
@@ -140,55 +157,6 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Checks the shape of a Matrix user ID, without validating the full grammar.
- * @see https://spec.matrix.org/v1.16/appendices/#user-identifiers
- * @example `isMatrixUserId("@alice:example.org")`
- */
-export function isMatrixUserId(value: unknown): value is string {
-  if (typeof value !== "string" || !value.startsWith("@")) {
-    return false;
-  }
-
-  // MatrixUser parses IDs but does not validate them; do not escape the input.
-  const user = new MatrixUser(value, {}, false);
-  return !!user.localpart && !!user.host && !/\s/u.test(value);
-}
-
-/**
- * Checks for a domain-containing room ID or a room version 12 hash-shaped ID.
- * This is a shape check, not full validation against a room version's grammar.
- * @see https://spec.matrix.org/v1.16/appendices/#room-ids
- * @see https://spec.matrix.org/v1.16/rooms/v12/#client-considerations
- * @example `isMatrixRoomId("!room:example.org")`
- * @example `isMatrixRoomId("!AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")`
- */
-function isMatrixRoomId(value: unknown): value is string {
-  return (
-    isNonEmptyString(value) &&
-    value.startsWith("!") &&
-    (value.includes(":") || /^![A-Za-z0-9_-]{43}$/u.test(value))
-  );
-}
-
-/**
- * Checks the shape of an event ID, without validating room-specific grammar.
- * @see https://spec.matrix.org/v1.16/appendices/#event-ids
- * @example `isMatrixEventId("$event:example.org")`
- * @example `isMatrixEventId("$event-without-server")`
- */
-function isMatrixEventId(value: unknown): value is string {
-  return isNonEmptyString(value) && value.startsWith("$");
-}
-
-/**
- * Checks for a concrete reply device ID; `*` would target all devices.
- * @example `isTargetDeviceId("DEVICE123")`
- */
-function isTargetDeviceId(value: unknown): value is string {
-  return isNonEmptyString(value) && value !== "*";
-}
-
 export function isHookshotIntegrationId(
   value: unknown,
 ): value is HookshotIntegrationId {
@@ -224,7 +192,7 @@ export function isHookshotCapabilitiesProbeRequest(
   return (
     value.v === HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION &&
     isNonEmptyString(value.request_id) &&
-    isTargetDeviceId(value.requesting_device_id) &&
+    isMatrixDeviceId(value.requesting_device_id) &&
     isHookshotIntegrationId(value.integration_id) &&
     isMatrixRoomId(value.room_id) &&
     isMatrixEventId(value.anchor_event_id)
@@ -252,7 +220,7 @@ function isLoginContextRequest(
     hasOnlyKeys(value, keys) &&
     value.v === HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION &&
     isNonEmptyString(value.request_id) &&
-    isTargetDeviceId(value.requesting_device_id) &&
+    isMatrixDeviceId(value.requesting_device_id) &&
     isHookshotIntegrationId(value.integration_id) &&
     isMatrixRoomId(value.room_id) &&
     isMatrixEventId(value.anchor_event_id)
@@ -267,7 +235,7 @@ function isLoginContextRequest(
 export function isVersionedHookshotAnchorEventContent(
   value: unknown,
   integrationId: HookshotIntegrationId,
-  expectedSchemaVersion: number,
+  supportedSchemaRange: string,
   expectedEventKind: string,
 ): boolean {
   if (!isRecord(value) || !isHookshotIntegrationId(integrationId)) {
@@ -276,7 +244,9 @@ export function isVersionedHookshotAnchorEventContent(
 
   const integrationNamespace = `${HOOKSHOT_EVENT_NAMESPACE}.${integrationId}`;
   return (
-    value[`${integrationNamespace}.schema_version`] === expectedSchemaVersion &&
-    value[`${integrationNamespace}.event_kind`] === expectedEventKind
+    isVersionInRange(
+      value[`${integrationNamespace}.schema_version`],
+      supportedSchemaRange,
+    ) && value[`${integrationNamespace}.event_kind`] === expectedEventKind
   );
 }
