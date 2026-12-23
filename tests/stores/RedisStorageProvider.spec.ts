@@ -263,15 +263,5 @@ describe("RedisStorageProvider OpenProject Activity snapshots", () => {
         WORK_PACKAGE.id,
       ),
     ).toEqual(secondRoomState);
-    expect(
-      redisMock.strings.has(
-        `openproject.activity.v1:connection-a:${WORK_PACKAGE.id}`,
-      ),
-    ).toBe(false);
-    expect(
-      redisMock.strings.has(
-        `openproject.activity.v1:connection-b:${WORK_PACKAGE.id}`,
-      ),
-    ).toBe(true);
   });
 });

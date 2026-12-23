@@ -580,11 +580,9 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("reports the first priority change after adding an anchor", async () => {
     const storage = new RecordingStorage();
-    const tokenStore = {
-      getOpenProjectForUser: vi.fn().mockResolvedValue({
-        getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
-      }),
-    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
+    const tokenStore = createTokenStore({
+      getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
+    });
     const { connection, intent } = createConnection(storage, {
       events: ["work_package:updated"],
       tokenStore,
@@ -626,11 +624,9 @@ describe("OpenProjectConnection work-package updates", () => {
       subject: "Newer revision",
     });
     storage.activityState = previous;
-    const tokenStore = {
-      getOpenProjectForUser: vi.fn().mockResolvedValue({
-        getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
-      }),
-    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
+    const tokenStore = createTokenStore({
+      getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
+    });
     const { connection } = createConnection(storage, {
       events: [],
       tokenStore,
