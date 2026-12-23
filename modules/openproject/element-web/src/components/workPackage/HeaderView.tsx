@@ -1,21 +1,37 @@
 import * as React from "react";
 import { LinkView } from "./LinkView";
+import { safeUrl } from "../../utils/validation";
+import styles from "./WorkPackage.module.css";
 
 export function HeaderView({
   id,
   url,
-  action,
-  authorName,
+  project,
+  isInactive,
 }: {
   id: number;
   url?: string;
-  action: "created" | "updated";
-  authorName?: string;
+  project?: string;
+  isInactive?: boolean;
 }) {
+  // `url` originates in untrusted event content and is sanitised here
+  const sanitizedUrl = safeUrl(url);
+  const headerPrefix = "OpenProject · ";
+  const headerSuffix = isInactive
+    ? " · This card is no longer being updated"
+    : "";
+  const headerLink = (project ? `${project} · ` : "") + "#" + id;
+
   return (
-    <span>
-      Work package <LinkView url={url}>{id}</LinkView> {action}
-      {authorName ? ` by ${authorName}` : null}
-    </span>
+    <div className={styles.header}>
+      <span className={styles.avatar} role="img" aria-label="OpenProject">
+        OP
+      </span>
+      <span>
+        <span>{headerPrefix}</span>
+        <LinkView url={sanitizedUrl}>{headerLink}</LinkView>
+        <span>{headerSuffix}</span>
+      </span>
+    </div>
   );
 }
