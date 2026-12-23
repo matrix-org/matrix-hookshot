@@ -119,10 +119,8 @@ import {
   HookshotToDeviceReceiver,
 } from "./ToDeviceReceiver";
 import { elementWebModuleRouter } from "./modules/ElementWebModuleApi";
-import {
-  createOpenProjectCapabilityProbe,
-  OPENPROJECT_INTEGRATION_ID,
-} from "./openproject/CapabilityProbe";
+import { createOpenProjectCapabilityProbe } from "./openproject/CapabilityProbe";
+import { OPENPROJECT_INTEGRATION_ID } from "@matrix-hookshot/common/openproject";
 import { TimelineManager } from "./openproject/TimelineManager";
 
 const log = new Logger("Bridge");
@@ -1477,8 +1475,8 @@ export class Bridge {
                   this.connectionManager.getAllConnectionsOfType.bind(
                     this.connectionManager,
                   ),
-                getIntegrationBotForService:
-                  this.botUsersManager.getIntegrationBotForService.bind(
+                getBotUserForService:
+                  this.botUsersManager.getBotUserForService.bind(
                     this.botUsersManager,
                   ),
                 isBotUserInRoom: this.botUsersManager.isBotUserInRoom.bind(
@@ -2202,7 +2200,7 @@ export class Bridge {
     );
     for (const service of services) {
       if (!isHookshotIntegrationId(service)) continue;
-      const botUser = this.botUsersManager.getIntegrationBotForService(service);
+      const botUser = this.botUsersManager.getBotUserForService(service);
       if (!botUser) {
         continue;
       }

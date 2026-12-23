@@ -1,0 +1,48 @@
+{
+  "name": "@matrix-hookshot/common",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./openproject": {
+      "import": {
+        "types": "./lib/esm/openproject.d.ts",
+        "default": "./lib/esm/openproject.js"
+      },
+      "require": {
+        "types": "./lib/cjs/openproject.d.ts",
+        "default": "./lib/cjs/openproject.js"
+      }
+    },
+    "./version": {
+      "import": {
+        "types": "./lib/esm/version.d.ts",
+        "default": "./lib/esm/version.js"
+      },
+      "require": {
+        "types": "./lib/cjs/version.d.ts",
+        "default": "./lib/cjs/version.js"
+      }
+    },
+    "./identifiers": {
+      "import": {
+        "types": "./lib/esm/identifiers.d.ts",
+        "default": "./lib/esm/identifiers.js"
+      },
+      "require": {
+        "types": "./lib/cjs/identifiers.d.ts",
+        "default": "./lib/cjs/identifiers.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && cp cjs/package.json lib/cjs/package.json"
+  },
+  "devDependencies": {
+    "@types/semver": "^7.8.0",
+    "typescript": "catalog:"
+  },
+  "dependencies": {
+    "semver": "^7.8.6"
+  }
+}

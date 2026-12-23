@@ -10,6 +10,8 @@ import { DefaultConfig } from "../../src/config/Defaults";
 import { AppserviceMock } from "../utils/AppserviceMock";
 import { ApiError, ErrCode, ValidatorApiError } from "../../src/api";
 import { IntentMock } from "../utils/IntentMock";
+import { GitHubGrantChecker } from "../../src/github/GrantChecker";
+import { GrantRejectedError } from "../../src/grants/GrantCheck";
 
 const ROOM_ID = "!foo:bar";
 
@@ -83,7 +85,7 @@ function createConnection(
     DefaultConfig.github!,
     DefaultConfig.messaging,
   );
-  return { connection, intent: intent as IntentMock };
+  return { connection, intent: intent as IntentMock, as };
 }
 
 describe("GitHubRepoConnection", () => {
@@ -656,6 +658,68 @@ describe("GitHubRepoConnection", () => {
         base_ref: null,
       } as never);
       intent.expectEventBodyContains("1 commit", 0);
+    });
+  });
+
+  describe("grants", () => {
+    const OTHER_USER = "@bob:example.test";
+
+    function stateEvent(content: Record<string, unknown>) {
+      return {
+        content,
+        event_id: "$state",
+        origin_server_ts: 0,
+        sender: OTHER_USER,
+        state_key: "state_key",
+        type: GitHubRepoConnection.CanonicalEventType,
+      };
+    }
+
+    async function createGrantedConnection() {
+      const result = createConnection();
+      await new GitHubGrantChecker(
+        result.as,
+        {} as UserTokenStore,
+      ).grantConnection(ROOM_ID, GITHUB_ORG_REPO);
+      return result;
+    }
+
+    it("checks the grant when a state update changes the repository", async () => {
+      const { connection } = await createGrantedConnection();
+      await expect(
+        connection.onStateUpdate(
+          stateEvent({ org: "other-org", repo: "other-repo" }),
+        ),
+      ).rejects.toBeInstanceOf(GrantRejectedError);
+      expect(connection.org).toBe(GITHUB_ORG_REPO.org);
+      expect(connection.repo).toBe(GITHUB_ORG_REPO.repo);
+    });
+
+    it("will accept a state update for an already granted repository", async () => {
+      const { connection } = await createGrantedConnection();
+      await connection.onStateUpdate(
+        stateEvent({ ...GITHUB_ORG_REPO, commandPrefix: "!new" }),
+      );
+      expect(connection.conflictsWithCommandPrefix("!new")).toBe(true);
+    });
+
+    it("does not allow the provisioner to change the repository", async () => {
+      const { connection } = await createGrantedConnection();
+      await expect(
+        connection.provisionerUpdateConfig(OTHER_USER, {
+          repo: "other-repo",
+        }),
+      ).rejects.toMatchObject({ errcode: ErrCode.UnsupportedOperation });
+      expect(connection.repo).toBe(GITHUB_ORG_REPO.repo);
+    });
+
+    it("will allow a provisioner update that keeps the repository", async () => {
+      const { connection } = await createGrantedConnection();
+      await connection.provisionerUpdateConfig(OTHER_USER, {
+        org: GITHUB_ORG_REPO.org.toUpperCase(),
+        commandPrefix: "!new",
+      });
+      expect(connection.conflictsWithCommandPrefix("!new")).toBe(true);
     });
   });
 });

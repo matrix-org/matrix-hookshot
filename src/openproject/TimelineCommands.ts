@@ -7,12 +7,12 @@ import {
   formatWorkPackageAnchorContent,
 } from "./Format";
 import { parseWorkPackageId } from "./CommandParser";
-import type { OpenProjectAnchorState } from "./State";
+import { workPackageToCacheState, type OpenProjectAnchorState } from "./State";
 import {
   OPENPROJECT_ANCHOR_EVENT_KIND,
   OPENPROJECT_ANCHOR_STATE_ACTIVE,
-  OPENPROJECT_EVENT_SCHEMA_VERSION,
-} from "./Schema";
+} from "@matrix-hookshot/common/openproject";
+import { isVersionInRange } from "@matrix-hookshot/common/version";
 
 /** Services used to add and remove OpenProject timeline anchors. */
 export interface OpenProjectTimelineCommandContext {
@@ -57,8 +57,10 @@ function isValidAnchorStateForRemoval(
     value.lockVersion >= 0 &&
     content.msgtype === "m.notice" &&
     typeof content.body === "string" &&
-    content["org.matrix.matrix-hookshot.openproject.schema_version"] ===
-      OPENPROJECT_EVENT_SCHEMA_VERSION &&
+    isVersionInRange(
+      content["org.matrix.matrix-hookshot.openproject.schema_version"],
+      "^1.0.0",
+    ) &&
     content["org.matrix.matrix-hookshot.openproject.event_kind"] ===
       OPENPROJECT_ANCHOR_EVENT_KIND &&
     content["org.matrix.matrix-hookshot.openproject.anchor_state"] ===
@@ -121,6 +123,18 @@ export class OpenProjectTimelineCommandService {
           lastContent: content,
         },
       );
+      const activityState =
+        await this.context.storage.getOpenProjectActivityState(
+          this.context.connectionId,
+          workPackage.id,
+        );
+      if (!activityState) {
+        await this.context.storage.setOpenProjectActivityState(
+          this.context.connectionId,
+          workPackage.id,
+          workPackageToCacheState(workPackage),
+        );
+      }
     });
   }
 

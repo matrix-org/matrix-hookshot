@@ -9,6 +9,12 @@ const log = new Logger("GitHubGrantChecker");
 interface GitHubGrantConnectionId {
   org: string;
   repo: string;
+  /**
+   * Set for connections scoped to a single issue, so that their grant is
+   * distinct from a repository connection's grant in the same room.
+   * Access is still checked against the repository.
+   */
+  issue?: string;
 }
 
 export class GitHubGrantChecker extends GrantChecker<GitHubGrantConnectionId> {

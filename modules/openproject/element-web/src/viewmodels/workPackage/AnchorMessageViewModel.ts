@@ -11,7 +11,7 @@ import {
   type OpenProjectProbeResponse,
 } from "../../capabilities/OpenProjectCapabilityClient";
 import type { ProfileIdentity } from "../../capabilities/OpenProjectProfile";
-import type { OpenProjectContent } from "../../models/OpenProjectMatrixEventContent";
+import type { OpenProjectContent } from "@matrix-hookshot/common/openproject";
 import { createDetailsSnapshot, type DetailsSnapshot } from "./DetailsSnapshot";
 
 export type AnchorProbeState =
