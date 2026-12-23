@@ -12,6 +12,7 @@ import AdminSettings from "./components/AdminSettings";
 import RoomConfigView from "./components/RoomConfigView";
 import { Alert } from "@vector-im/compound-web";
 import { BridgeContext } from "./context";
+import { TranslationProvider } from "./i18n/TranslationProvider";
 
 interface IMinimalState {
   error: string | null;
@@ -48,6 +49,8 @@ function assertParam(fragment: URLSearchParams, name: string) {
 }
 
 export default class App extends Component<Record<string, never>, IState> {
+  private readonly clientLanguage = parseFragment().get("clientLanguage");
+
   constructor() {
     super();
     this.state = {
@@ -140,6 +143,14 @@ export default class App extends Component<Record<string, never>, IState> {
   }
 
   render() {
+    return (
+      <TranslationProvider clientLanguage={this.clientLanguage}>
+        {this.renderContent()}
+      </TranslationProvider>
+    );
+  }
+
+  private renderContent() {
     const style = {
       padding:
         "embedType" in this.state &&
