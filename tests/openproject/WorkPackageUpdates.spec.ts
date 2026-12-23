@@ -60,11 +60,15 @@ class RecordingStorage {
 
 function createConnection(
   storage: RecordingStorage,
-  events: OpenProjectConnectionState["events"] = ["work_package:updated"],
-  tokenStore: ConstructorParameters<
-    typeof OpenProjectConnection
-  >[6] = undefined as never,
-  anchors: OpenProjectConnectionState["anchors"] = [],
+  {
+    events = ["work_package:updated"],
+    tokenStore = undefined as never,
+    anchors = [],
+  }: {
+    events?: OpenProjectConnectionState["events"];
+    tokenStore?: ConstructorParameters<typeof OpenProjectConnection>[6];
+    anchors?: OpenProjectConnectionState["anchors"];
+  } = {},
 ) {
   const appservice = AppserviceMock.create();
   const intent = appservice.getIntentForUserId("@openproject:example.test");
@@ -88,6 +92,12 @@ function createConnection(
     new BridgeConfigMessaging(),
   );
   return { connection, intent };
+}
+
+function createTokenStore(client: unknown) {
+  return {
+    getOpenProjectForUser: vi.fn().mockResolvedValue(client),
+  } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
 }
 
 function updatePayload(workPackage: OpenProjectWorkPackage) {
@@ -118,12 +128,10 @@ describe("OpenProjectConnection work-package updates", () => {
     "sends a complete %s creation fallback as a versioned anchor",
     async (_label, workPackage) => {
       const storage = new RecordingStorage();
-      const { connection, intent } = createConnection(
-        storage,
-        ["work_package:created"],
-        undefined as never,
-        ["work_package:created"],
-      );
+      const { connection, intent } = createConnection(storage, {
+        events: ["work_package:created"],
+        anchors: ["work_package:created"],
+      });
 
       await connection.onWorkPackageCreated(createPayload(workPackage));
 
@@ -153,19 +161,6 @@ describe("OpenProjectConnection work-package updates", () => {
     },
   );
 
-  it("does not create an anchor when automatic creation is disabled", async () => {
-    const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(storage, [
-      "work_package:created",
-    ]);
-
-    await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
-
-    expect(intent.sentEvents).toHaveLength(1);
-    expect(intent.sentEvents[0].content.body).toContain("created work package");
-    expect(storage.anchorState).toBeNull();
-  });
-
   it.each([
     [false, false, 0, 0],
     [false, true, 0, 1],
@@ -180,12 +175,10 @@ describe("OpenProjectConnection work-package updates", () => {
       expectedActivity,
     ) => {
       const storage = new RecordingStorage();
-      const { connection, intent } = createConnection(
-        storage,
-        createdActivity ? ["work_package:created"] : [],
-        undefined as never,
-        automaticCreation ? ["work_package:created"] : [],
-      );
+      const { connection, intent } = createConnection(storage, {
+        events: createdActivity ? ["work_package:created"] : [],
+        anchors: automaticCreation ? ["work_package:created"] : [],
+      });
 
       await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
 
@@ -210,12 +203,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("sends created activity when automatic anchor creation fails", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      ["work_package:created"],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: ["work_package:created"],
+      anchors: ["work_package:created"],
+    });
     vi.spyOn(intent.underlyingClient, "sendMessage").mockRejectedValueOnce(
       new Error("Matrix unavailable"),
     );
@@ -232,12 +223,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("serializes duplicate creates and creates only one anchor", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
 
     await Promise.all([
       connection.onWorkPackageCreated(createPayload(WORK_PACKAGE)),
@@ -248,83 +237,54 @@ describe("OpenProjectConnection work-package updates", () => {
     expect(storage.anchorState?.anchorEventId).toBe("event_0");
   });
 
-  it("revises an existing anchor for a newer created payload", async () => {
-    const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
-    const revisedWorkPackage = {
-      ...WORK_PACKAGE,
-      lockVersion: WORK_PACKAGE.lockVersion + 1,
-      subject: "Revised title",
-    };
+  it.each([true, false])(
+    "revises an existing anchor when automatic creation is enabled: %s",
+    async (automaticCreation) => {
+      const storage = new RecordingStorage();
+      const initial = createConnection(storage, {
+        events: [],
+        anchors: ["work_package:created"],
+      });
+      await initial.connection.onWorkPackageCreated(
+        createPayload(WORK_PACKAGE),
+      );
 
-    await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
-    await connection.onWorkPackageCreated(createPayload(revisedWorkPackage));
+      const { connection, intent } = automaticCreation
+        ? initial
+        : createConnection(storage, { events: [] });
+      const revisedWorkPackage = {
+        ...WORK_PACKAGE,
+        lockVersion: WORK_PACKAGE.lockVersion + 1,
+        subject: "Revised title",
+      };
 
-    expect(intent.sentEvents).toHaveLength(2);
-    expect(intent.sentEvents[1].content["m.relates_to"]).toEqual({
-      rel_type: "m.replace",
-      event_id: "event_0",
-    });
-    expect(storage.anchorState).toMatchObject({
-      anchorEventId: "event_0",
-      lockVersion: revisedWorkPackage.lockVersion,
-      lastContent: {
-        "org.matrix.matrix-hookshot.openproject.work_package": {
-          subject: revisedWorkPackage.subject,
+      await connection.onWorkPackageCreated(createPayload(revisedWorkPackage));
+      await connection.onWorkPackageCreated(createPayload(revisedWorkPackage));
+
+      const replacement = intent.sentEvents[automaticCreation ? 1 : 0];
+      expect(intent.sentEvents).toHaveLength(automaticCreation ? 2 : 1);
+      expect(replacement.content["m.relates_to"]).toEqual({
+        rel_type: "m.replace",
+        event_id: "event_0",
+      });
+      expect(storage.anchorState).toMatchObject({
+        anchorEventId: "event_0",
+        lockVersion: revisedWorkPackage.lockVersion,
+        lastContent: {
+          "org.matrix.matrix-hookshot.openproject.work_package": {
+            subject: revisedWorkPackage.subject,
+          },
         },
-      },
-    });
-  });
-
-  it("revises an existing anchor after automatic creation is disabled", async () => {
-    const storage = new RecordingStorage();
-    const { connection: initialConnection } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
-    await initialConnection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
-
-    const { connection, intent } = createConnection(storage, []);
-    const revisedWorkPackage = {
-      ...WORK_PACKAGE,
-      lockVersion: WORK_PACKAGE.lockVersion + 1,
-      subject: "Revised title",
-    };
-
-    await connection.onWorkPackageCreated(createPayload(revisedWorkPackage));
-    await connection.onWorkPackageCreated(createPayload(revisedWorkPackage));
-
-    expect(intent.sentEvents).toHaveLength(1);
-    expect(intent.sentEvents[0].content["m.relates_to"]).toEqual({
-      rel_type: "m.replace",
-      event_id: "event_0",
-    });
-    expect(storage.anchorState).toMatchObject({
-      anchorEventId: "event_0",
-      lockVersion: revisedWorkPackage.lockVersion,
-      lastContent: {
-        "org.matrix.matrix-hookshot.openproject.work_package": {
-          subject: revisedWorkPackage.subject,
-        },
-      },
-    });
-  });
+      });
+    },
+  );
 
   it("replaces only a newer update on the original active anchor", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
     const updatedWorkPackage = {
       ...WORK_PACKAGE,
       lockVersion: WORK_PACKAGE.lockVersion + 1,
@@ -356,12 +316,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("keeps the newest anchor revision when updates arrive out of order", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
     const newestUpdate = {
       ...WORK_PACKAGE,
       lockVersion: WORK_PACKAGE.lockVersion + 2,
@@ -393,12 +351,13 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("replaces a persisted anchor after the connection is reconstructed", async () => {
     const storage = new RecordingStorage();
-    const original = createConnection(storage, [], undefined as never, [
-      "work_package:created",
-    ]);
+    const original = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
     await original.connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
 
-    const restarted = createConnection(storage, []);
+    const restarted = createConnection(storage, { events: [] });
     const updatedWorkPackage = {
       ...WORK_PACKAGE,
       lockVersion: WORK_PACKAGE.lockVersion + 1,
@@ -425,12 +384,10 @@ describe("OpenProjectConnection work-package updates", () => {
     "does not replace an anchor for a %s update",
     async (_label, lockVersion) => {
       const storage = new RecordingStorage();
-      const { connection, intent } = createConnection(
-        storage,
-        [],
-        undefined as never,
-        ["work_package:created"],
-      );
+      const { connection, intent } = createConnection(storage, {
+        events: [],
+        anchors: ["work_package:created"],
+      });
       const staleWorkPackage = {
         ...WORK_PACKAGE,
         lockVersion,
@@ -448,9 +405,9 @@ describe("OpenProjectConnection work-package updates", () => {
   it("does not create an anchor for an update without an active record", async () => {
     const storage = new RecordingStorage();
     storage.cachedState = workPackageToCacheState(WORK_PACKAGE);
-    const { connection, intent } = createConnection(storage, [
-      "work_package:subject_changed",
-    ]);
+    const { connection, intent } = createConnection(storage, {
+      events: ["work_package:subject_changed"],
+    });
     const updatedWorkPackage = {
       ...WORK_PACKAGE,
       lockVersion: WORK_PACKAGE.lockVersion + 1,
@@ -466,12 +423,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("retains anchor state after a transient send failure and still sends activity", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      ["work_package:subject_changed"],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: ["work_package:subject_changed"],
+      anchors: ["work_package:created"],
+    });
     const updatedWorkPackage = {
       ...WORK_PACKAGE,
       lockVersion: WORK_PACKAGE.lockVersion + 1,
@@ -493,12 +448,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("deletes an anchor after a definitive missing-anchor failure", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      ["work_package:subject_changed"],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: ["work_package:subject_changed"],
+      anchors: ["work_package:created"],
+    });
     const updatedWorkPackage = {
       ...WORK_PACKAGE,
       lockVersion: WORK_PACKAGE.lockVersion + 1,
@@ -526,10 +479,11 @@ describe("OpenProjectConnection work-package updates", () => {
     const openProjectClient = {
       getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
     };
-    const tokenStore = {
-      getOpenProjectForUser: vi.fn().mockResolvedValue(openProjectClient),
-    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
-    const { connection, intent } = createConnection(storage, [], tokenStore);
+    const tokenStore = createTokenStore(openProjectClient);
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      tokenStore,
+    });
 
     await connection.commandTimelineAdd(
       "@alice:example.test",
@@ -555,12 +509,12 @@ describe("OpenProjectConnection work-package updates", () => {
     const openProjectClient = {
       getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
     };
-    const tokenStore = {
-      getOpenProjectForUser: vi.fn().mockResolvedValue(openProjectClient),
-    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
-    const { connection, intent } = createConnection(storage, [], tokenStore, [
-      "work_package:created",
-    ]);
+    const tokenStore = createTokenStore(openProjectClient);
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      tokenStore,
+      anchors: ["work_package:created"],
+    });
     await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
 
     await connection.commandTimelineAdd(
@@ -583,10 +537,11 @@ describe("OpenProjectConnection work-package updates", () => {
     const openProjectClient = {
       getWorkPackage: vi.fn().mockResolvedValue(otherProject),
     };
-    const tokenStore = {
-      getOpenProjectForUser: vi.fn().mockResolvedValue(openProjectClient),
-    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
-    const { connection, intent } = createConnection(storage, [], tokenStore);
+    const tokenStore = createTokenStore(openProjectClient);
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      tokenStore,
+    });
 
     await expect(
       connection.commandTimelineAdd(
@@ -601,10 +556,11 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("requires the sender's OpenProject OAuth connection", async () => {
     const storage = new RecordingStorage();
-    const tokenStore = {
-      getOpenProjectForUser: vi.fn().mockResolvedValue(null),
-    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
-    const { connection } = createConnection(storage, [], tokenStore);
+    const tokenStore = createTokenStore(null);
+    const { connection } = createConnection(storage, {
+      events: [],
+      tokenStore,
+    });
 
     await expect(
       connection.commandTimelineAdd(
@@ -619,10 +575,11 @@ describe("OpenProjectConnection work-package updates", () => {
     const openProjectClient = {
       getWorkPackage: vi.fn().mockRejectedValue(new Error("OpenProject down")),
     };
-    const tokenStore = {
-      getOpenProjectForUser: vi.fn().mockResolvedValue(openProjectClient),
-    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
-    const { connection, intent } = createConnection(storage, [], tokenStore);
+    const tokenStore = createTokenStore(openProjectClient);
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      tokenStore,
+    });
 
     await expect(
       connection.commandTimelineAdd(
@@ -640,10 +597,11 @@ describe("OpenProjectConnection work-package updates", () => {
     const openProjectClient = {
       getWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
     };
-    const tokenStore = {
-      getOpenProjectForUser: vi.fn().mockResolvedValue(openProjectClient),
-    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
-    const { connection, intent } = createConnection(storage, [], tokenStore);
+    const tokenStore = createTokenStore(openProjectClient);
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      tokenStore,
+    });
 
     await Promise.all([
       connection.commandTimelineAdd(
@@ -675,12 +633,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("removes an active anchor with complete inactive content", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
     await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
     const originalSnapshotId =
       intent.sentEvents[0].content[
@@ -714,12 +670,10 @@ describe("OpenProjectConnection work-package updates", () => {
     "removes an anchor stored with schema version %s",
     async (version) => {
       const storage = new RecordingStorage();
-      const { connection, intent } = createConnection(
-        storage,
-        [],
-        undefined as never,
-        ["work_package:created"],
-      );
+      const { connection, intent } = createConnection(storage, {
+        events: [],
+        anchors: ["work_package:created"],
+      });
       await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
       storage.anchorState!.lastContent = {
         ...storage.anchorState!.lastContent,
@@ -735,12 +689,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("rejects removal of an anchor with an unsupported schema version", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
     await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
     storage.anchorState!.lastContent = {
       ...storage.anchorState!.lastContent,
@@ -760,7 +712,10 @@ describe("OpenProjectConnection work-package updates", () => {
     const tokenStore = {
       getOpenProjectForUser: vi.fn(),
     } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
-    const { connection, intent } = createConnection(storage, [], tokenStore);
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      tokenStore,
+    });
 
     await connection.commandTimelineRemove(String(WORK_PACKAGE.id));
 
@@ -770,12 +725,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("keeps the active record if the inactive replacement send fails", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
     await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
     const storedAnchor = storage.anchorState;
     vi.spyOn(intent.underlyingClient, "sendMessage").mockRejectedValueOnce(
@@ -792,12 +745,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("removes anchors with nullable optional content from OpenProject", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
     await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
     const activeState = storage.anchorState!;
     const activeWorkPackage =
@@ -835,12 +786,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("rejects malformed stored content without sending or deleting it", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
     await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
     storage.anchorState = {
       ...storage.anchorState!,
@@ -858,12 +807,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("serializes concurrent timeline removals", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
     await connection.onWorkPackageCreated(createPayload(WORK_PACKAGE));
 
     await Promise.all([
@@ -877,12 +824,10 @@ describe("OpenProjectConnection work-package updates", () => {
 
   it("serializes removal before a later update without recreating the anchor", async () => {
     const storage = new RecordingStorage();
-    const { connection, intent } = createConnection(
-      storage,
-      [],
-      undefined as never,
-      ["work_package:created"],
-    );
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      anchors: ["work_package:created"],
+    });
     const updatedWorkPackage = {
       ...WORK_PACKAGE,
       lockVersion: WORK_PACKAGE.lockVersion + 1,
@@ -921,10 +866,11 @@ describe("OpenProjectConnection work-package updates", () => {
           .mockResolvedValue([workPackage._embedded.type]),
         createWorkPackage: vi.fn().mockResolvedValue(workPackage),
       };
-      const tokenStore = {
-        getOpenProjectForUser: vi.fn().mockResolvedValue(openProjectClient),
-      } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
-      const { connection, intent } = createConnection(storage, [], tokenStore);
+      const tokenStore = createTokenStore(openProjectClient);
+      const { connection, intent } = createConnection(storage, {
+        events: [],
+        tokenStore,
+      });
 
       await connection.commandCreateWorkPackage(
         "@alice:example.test",
@@ -951,10 +897,11 @@ describe("OpenProjectConnection work-package updates", () => {
       updateWorkPackage: vi.fn().mockResolvedValue(WORK_PACKAGE),
       addWorkPackageComment: vi.fn(),
     };
-    const tokenStore = {
-      getOpenProjectForUser: vi.fn().mockResolvedValue(openProjectClient),
-    } as unknown as ConstructorParameters<typeof OpenProjectConnection>[6];
-    const { connection, intent } = createConnection(storage, [], tokenStore);
+    const tokenStore = createTokenStore(openProjectClient);
+    const { connection, intent } = createConnection(storage, {
+      events: [],
+      tokenStore,
+    });
 
     await connection.commandCloseWorkPackage(
       "@alice:example.test",
@@ -972,9 +919,9 @@ describe("OpenProjectConnection work-package updates", () => {
   it("reads the previous state before writing the updated state", async () => {
     const storage = new RecordingStorage();
     storage.cachedState = workPackageToCacheState(WORK_PACKAGE);
-    const { connection, intent } = createConnection(storage, [
-      "work_package:subject_changed",
-    ]);
+    const { connection, intent } = createConnection(storage, {
+      events: ["work_package:subject_changed"],
+    });
     const updatedWorkPackage = {
       ...WORK_PACKAGE,
       subject: "Build the better bridge",
@@ -1024,7 +971,7 @@ describe("OpenProjectConnection work-package updates", () => {
   it("refreshes the cache without notifying for a filtered update", async () => {
     const storage = new RecordingStorage();
     storage.cachedState = workPackageToCacheState(WORK_PACKAGE);
-    const { connection, intent } = createConnection(storage, []);
+    const { connection, intent } = createConnection(storage, { events: [] });
     const updatedWorkPackage = {
       ...WORK_PACKAGE,
       subject: "Build the better bridge",
