@@ -233,6 +233,21 @@ export function formatWorkPackageAnchorContent(
   };
 }
 
+function formatAnchorReplacement(
+  anchorEventId: string,
+  newContent: OpenProjectAnchorMessageContent,
+): OpenProjectAnchorReplacementMessageContent {
+  return {
+    msgtype: "m.notice",
+    body: `* ${newContent.body}`,
+    "m.new_content": newContent,
+    "m.relates_to": {
+      rel_type: "m.replace",
+      event_id: anchorEventId,
+    },
+  };
+}
+
 export function formatWorkPackageAnchorReplacement(
   anchorEventId: string,
   pkg: OpenProjectWorkPackage,
@@ -259,17 +274,10 @@ export function formatWorkPackageAnchorReplacement(
   baseURL: URL,
   options: OpenProjectAnchorFormatOptions,
 ): OpenProjectAnchorReplacementMessageContent {
-  const newContent = formatWorkPackageAnchorContent(pkg, baseURL, options);
-
-  return {
-    msgtype: "m.notice",
-    body: `* ${newContent.body}`,
-    "m.new_content": newContent,
-    "m.relates_to": {
-      rel_type: "m.replace",
-      event_id: anchorEventId,
-    },
-  };
+  return formatAnchorReplacement(
+    anchorEventId,
+    formatWorkPackageAnchorContent(pkg, baseURL, options),
+  );
 }
 
 /**
@@ -304,15 +312,7 @@ export function formatInactiveWorkPackageAnchorReplacement(
     "org.matrix.matrix-hookshot.openproject.snapshot_id": snapshotId,
   };
 
-  return {
-    msgtype: "m.notice",
-    body: `* ${body}`,
-    "m.new_content": inactiveContent,
-    "m.relates_to": {
-      rel_type: "m.replace",
-      event_id: anchorEventId,
-    },
-  };
+  return formatAnchorReplacement(anchorEventId, inactiveContent);
 }
 
 export interface OpenProjectActivityFormatOptions {
