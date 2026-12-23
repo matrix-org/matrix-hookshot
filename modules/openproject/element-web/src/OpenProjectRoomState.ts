@@ -22,7 +22,6 @@ export function getOpenProjectCommandIndicators(
     const content: unknown = stateEvent.content;
     if (
       !isRecord(content) ||
-      Object.keys(content).length === 0 ||
       content.disabled === true ||
       !isHttpUrl(content.url)
     ) {

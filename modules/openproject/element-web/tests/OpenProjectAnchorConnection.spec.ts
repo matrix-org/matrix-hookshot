@@ -133,7 +133,7 @@ describe("OpenProject anchor connection", () => {
     await vi.waitFor(() =>
       expect(vm.getSnapshot()?.probe).toMatchObject({
         kind: "result",
-        result: "ok",
+        response: { result: "ok" },
       }),
     );
     expect(vm.getSnapshot()?.canConnect).toBe(false);
@@ -158,7 +158,7 @@ describe("OpenProject anchor connection", () => {
     await vi.waitFor(() =>
       expect(vm.getSnapshot()?.probe).toMatchObject({
         kind: "result",
-        result: "ok",
+        response: { result: "ok" },
       }),
     );
     triggerSessionChange();

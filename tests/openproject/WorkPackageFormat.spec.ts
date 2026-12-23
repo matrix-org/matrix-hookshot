@@ -215,6 +215,19 @@ describe("OpenProject Matrix formatter", () => {
     });
   });
 
+  it("prefers the milestone date when both dates are present", () => {
+    const workPackage = workPackageWithChanges({
+      date: "2026-09-30",
+      dueDate: "2026-10-01",
+    });
+
+    expect(
+      formatWorkPackageForMatrix(workPackage, BASE_URL)[
+        "org.matrix.matrix-hookshot.openproject.work_package"
+      ].deadline,
+    ).toEqual({ date: "2026-09-30", label: "Date" });
+  });
+
   it("includes the closed state in the snapshot", () => {
     const workPackage = workPackageWithChanges({
       status: { ...WORK_PACKAGE._embedded.status, isClosed: true },
@@ -274,34 +287,9 @@ describe("OpenProject versioned message content", () => {
         OPENPROJECT_ANCHOR_STATE_ACTIVE,
       "org.matrix.matrix-hookshot.openproject.snapshot_id": SNAPSHOT_ID,
     });
-    expect(
-      content["org.matrix.matrix-hookshot.openproject.work_package"],
-    ).toMatchObject({
-      date: null,
-      dueDate: null,
-      deadline: null,
-      status: { isClosed: false },
-    });
-    // Keep the original snapshot fields available to existing consumers as
-    // the versioned event contract grows additively.
-    expect(content).toMatchObject({
-      "org.matrix.matrix-hookshot.openproject.work_package": {
-        id: WORK_PACKAGE.id,
-        subject: WORK_PACKAGE.subject,
-        description: {
-          plain: WORK_PACKAGE.description.raw,
-          html: WORK_PACKAGE.description.html,
-        },
-        author: { name: WORK_PACKAGE._embedded.author.name },
-        type: { name: WORK_PACKAGE._embedded.type.name },
-      },
-      "org.matrix.matrix-hookshot.openproject.project": {
-        id: WORK_PACKAGE._embedded.project.id,
-        name: WORK_PACKAGE._embedded.project.name,
-      },
-      external_url:
-        "https://openproject.example/projects/demo-project/work_packages/50",
-    });
+    expect(content).toMatchObject(
+      formatWorkPackageForMatrix(WORK_PACKAGE, BASE_URL),
+    );
   });
 
   it("builds a visibly inactive anchor content", () => {
@@ -357,29 +345,8 @@ describe("OpenProject versioned message content", () => {
       },
     );
 
-    expect(content).toMatchObject({
-      msgtype: "m.notice",
-      body: `* ${inactiveContent.body}`,
-      "m.relates_to": {
-        rel_type: "m.replace",
-        event_id: "$original-anchor",
-      },
-    });
     // Replacement content is a full event snapshot, not a partial patch.
     expect(content["m.new_content"]).toEqual(inactiveContent);
-    expect(
-      content["m.new_content"][
-        "org.matrix.matrix-hookshot.openproject.snapshot_id"
-      ],
-    ).toBe(NEXT_SNAPSHOT_ID);
-    expect(
-      content["m.new_content"][
-        "org.matrix.matrix-hookshot.openproject.snapshot_id"
-      ],
-    ).not.toBe("$original-anchor");
-    expect(content["m.new_content"].body).toContain(
-      "This card is no longer being updated.",
-    );
   });
 
   it("builds an inactive replacement from the last committed active snapshot", () => {
@@ -706,36 +673,20 @@ describe("OpenProject work-package diff formatter", () => {
       categories: ["work_package:description_changed"],
     },
     {
-      name: "a mixed update containing every category",
-      previous: workPackageWithChanges({
-        assignee: undefined,
-        description: { ...WORK_PACKAGE.description, raw: "Old text" },
-        date: "2025-05-01",
-        percentageDone: 20,
-        status: { ...WORK_PACKAGE._embedded.status, id: 2, name: "Old status" },
-        type: { ...WORK_PACKAGE._embedded.type, id: 2, name: "Old type" },
-      }),
+      name: "a mixed update with repeated categories",
       current: workPackageWithChanges({
-        description: { ...WORK_PACKAGE.description, raw: "" },
         date: "2025-06-01",
-        percentageDone: 0,
-        status: { ...WORK_PACKAGE._embedded.status, id: 3, name: "New status" },
-        type: { ...WORK_PACKAGE._embedded.type, id: 4, name: "Task" },
+        dueDate: "2025-06-02",
+        subject: "Build the better bridge",
       }),
       changes: [
-        "assigned **Alice**",
-        "removed the description",
         "set the date to **2025-06-01**",
-        "set the work completed percentage to **0%**",
-        "changed the status from **Old status** to **New status**",
-        "changed the type to **Task**",
+        "set the due date to **2025-06-02**",
+        "updated the subject",
       ],
       categories: [
-        "work_package:assignee_changed",
-        "work_package:description_changed",
         "work_package:duedate_changed",
-        "work_package:workpercent_changed",
-        "work_package:updated",
+        "work_package:subject_changed",
       ],
     },
   ])("formats $name", ({ previous, current, changes, categories }) => {

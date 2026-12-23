@@ -611,7 +611,9 @@ describe("OpenProject", () => {
       };
       user.on("room.event", onRoomEvent);
 
-      const sendCapabilitiesProbe = async (
+      const sendToDeviceRequest = async (
+        eventType: string,
+        responseType: string,
         client: typeof user,
         deviceId: string,
         requestId: string,
@@ -619,68 +621,12 @@ describe("OpenProject", () => {
         const responsePromise = waitForToDevice(
           client,
           (message) =>
-            message.type === HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE &&
+            message.type === responseType &&
             message.sender === testEnv.botMxid &&
             (message.content as Record<string, unknown>).request_id ===
               requestId,
         );
-        await client.sendToDevices(HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE, {
-          [testEnv.botMxid]: {
-            "*": {
-              v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
-              request_id: requestId,
-              requesting_device_id: deviceId,
-              integration_id: "openproject",
-              room_id: roomId,
-              anchor_event_id: anchor.data.event_id,
-            },
-          },
-        });
-        return responsePromise;
-      };
-
-      const sendLoginStart = async (
-        client: typeof user,
-        deviceId: string,
-        requestId: string,
-      ) => {
-        const responsePromise = waitForToDevice(
-          client,
-          (message) =>
-            message.type === HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE &&
-            message.sender === testEnv.botMxid &&
-            (message.content as Record<string, unknown>).request_id ===
-              requestId,
-        );
-        await client.sendToDevices(HOOKSHOT_LOGIN_START_EVENT_TYPE, {
-          [testEnv.botMxid]: {
-            "*": {
-              v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
-              request_id: requestId,
-              requesting_device_id: deviceId,
-              integration_id: "openproject",
-              room_id: roomId,
-              anchor_event_id: anchor.data.event_id,
-            },
-          },
-        });
-        return responsePromise;
-      };
-
-      const sendLoginStatus = async (
-        client: typeof user,
-        deviceId: string,
-        requestId: string,
-      ) => {
-        const responsePromise = waitForToDevice(
-          client,
-          (message) =>
-            message.type === HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE &&
-            message.sender === testEnv.botMxid &&
-            (message.content as Record<string, unknown>).request_id ===
-              requestId,
-        );
-        await client.sendToDevices(HOOKSHOT_LOGIN_STATUS_EVENT_TYPE, {
+        await client.sendToDevices(eventType, {
           [testEnv.botMxid]: {
             "*": {
               v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
@@ -706,7 +652,9 @@ describe("OpenProject", () => {
       };
 
       try {
-        const disconnectedProbe = await sendCapabilitiesProbe(
+        const disconnectedProbe = await sendToDeviceRequest(
+          HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE,
+          HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-capabilities-before-login",
@@ -720,7 +668,9 @@ describe("OpenProject", () => {
           login: "available",
         });
 
-        const deniedProbe = await sendCapabilitiesProbe(
+        const deniedProbe = await sendToDeviceRequest(
+          HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE,
+          HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
           deniedUser,
           deniedDeviceId,
           "openproject-capabilities-denied",
@@ -732,7 +682,9 @@ describe("OpenProject", () => {
           result: "not_authorized",
         });
 
-        const deniedResponse = await sendLoginStart(
+        const deniedResponse = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_START_EVENT_TYPE,
+          HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
           deniedUser,
           deniedDeviceId,
           "openproject-login-denied",
@@ -742,7 +694,9 @@ describe("OpenProject", () => {
           integration_id: "openproject",
           result: "not_authorized",
         });
-        const deniedStatus = await sendLoginStatus(
+        const deniedStatus = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+          HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
           deniedUser,
           deniedDeviceId,
           "openproject-status-denied",
@@ -754,7 +708,9 @@ describe("OpenProject", () => {
           result: "unavailable",
         });
 
-        const firstStart = await sendLoginStart(
+        const firstStart = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_START_EVENT_TYPE,
+          HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-login-failure-flow",
@@ -774,7 +730,9 @@ describe("OpenProject", () => {
           firstState!,
         );
         expect(failedCallback.status).toBe(404);
-        const notConnected = await sendLoginStatus(
+        const notConnected = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+          HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-status-after-failure",
@@ -786,7 +744,9 @@ describe("OpenProject", () => {
           result: "not_connected",
         });
 
-        const secondStart = await sendLoginStart(
+        const secondStart = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_START_EVENT_TYPE,
+          HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-login-success-flow",
@@ -803,7 +763,9 @@ describe("OpenProject", () => {
         expect(await successfulCallback.text()).toContain(
           "Your account has been bridged",
         );
-        const connected = await sendLoginStatus(
+        const connected = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+          HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-status-after-success",
@@ -815,7 +777,9 @@ describe("OpenProject", () => {
           result: "connected",
         });
 
-        const alreadyConnected = await sendLoginStart(
+        const alreadyConnected = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_START_EVENT_TYPE,
+          HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-login-already-connected",
@@ -1153,129 +1117,6 @@ describe("OpenProject", () => {
     ).toEqual(
       activeRoomActivity["org.matrix.matrix-hookshot.openproject.changes"],
     );
-
-    const removedAnchorWaiter = user.waitForRoomEvent<MessageEventContent>({
-      eventType: "m.room.message",
-      sender: testEnv.botMxid,
-      roomId: activeRoomId,
-      body: `* Work package [50](${workPackageUrl}): "updated test 133" — This card is no longer being updated.`,
-    });
-    await user.sendText(activeRoomId, "!openproject timeline remove 50");
-    await removedAnchorWaiter;
-
-    const afterRemovalPackage = {
-      ...updatedPackage,
-      lockVersion: 2,
-      subject: "updated without a card",
-      _embedded: {
-        ...updatedPackage._embedded,
-        priority: {
-          ...updatedPackage._embedded.priority,
-          id: 10,
-          name: "Urgent",
-        },
-      },
-    };
-    const afterRemovalActiveWaiter = user.waitForRoomEvent<MessageEventContent>(
-      {
-        eventType: "m.room.message",
-        sender: testEnv.botMxid,
-        roomId: activeRoomId,
-        body: `**Webhook Actor** changed the priority from **High** to **Urgent** and made one more update to [#50 updated without a card](${workPackageUrl})`,
-      },
-    );
-    const afterRemovalUnanchoredWaiter =
-      user.waitForRoomEvent<MessageEventContent>({
-        eventType: "m.room.message",
-        sender: testEnv.botMxid,
-        roomId: unanchoredRoomId,
-        body: `**Webhook Actor** changed the priority from **High** to **Urgent** and made one more update to [#50 updated without a card](${workPackageUrl})`,
-      });
-    await sendOpenProjectWebhook(
-      {
-        action: "work_package:updated",
-        work_package: afterRemovalPackage,
-        actor,
-      },
-      testEnv.opts.config?.openProject?.webhook.secret!,
-      webhooksPort,
-    );
-    const afterRemovalActivity = (await afterRemovalActiveWaiter).data
-      .content as MessageEventContent & Record<string, unknown>;
-    await afterRemovalUnanchoredWaiter;
-    expect(afterRemovalActivity).not.toHaveProperty(
-      "org.matrix.matrix-hookshot.openproject.anchor_event_id",
-    );
-
-    const reAddedAnchorWaiter = user.waitForRoomEvent<MessageEventContent>({
-      eventType: "m.room.message",
-      sender: testEnv.botMxid,
-      roomId: activeRoomId,
-      body: `Work package [50](${workPackageUrl}): "re-added test 133"`,
-    });
-    const reAddedActivityWaiter = user.waitForRoomEvent<MessageEventContent>({
-      eventType: "m.room.message",
-      sender: testEnv.botMxid,
-      roomId: activeRoomId,
-      body: `**Webhook Actor** created [#50 re-added test 133](${workPackageUrl})`,
-    });
-    await sendOpenProjectWebhook(
-      {
-        ...OPEN_PROJECT_PAYLOAD,
-        actor,
-        work_package: {
-          ...afterRemovalPackage,
-          lockVersion: 3,
-          subject: "re-added test 133",
-        },
-      },
-      testEnv.opts.config?.openProject?.webhook.secret!,
-      webhooksPort,
-    );
-    const reAddedAnchor = (await reAddedAnchorWaiter).data;
-    const reAddedActivity = (await reAddedActivityWaiter).data
-      .content as MessageEventContent & Record<string, unknown>;
-    expect(reAddedAnchor.event_id).not.toBe(originalAnchor.event_id);
-    expect(
-      reAddedActivity["org.matrix.matrix-hookshot.openproject.anchor_event_id"],
-    ).toBe(reAddedAnchor.event_id);
-
-    let duplicateActivityCount = 0;
-    const duplicateListener = (
-      eventRoomId: string,
-      event: {
-        sender?: string;
-        type?: string;
-        content?: Record<string, unknown>;
-      },
-    ) => {
-      if (
-        [activeRoomId, unanchoredRoomId].includes(eventRoomId) &&
-        event.sender === testEnv.botMxid &&
-        event.type === "m.room.message" &&
-        event.content?.["org.matrix.matrix-hookshot.openproject.event_kind"] ===
-          OPENPROJECT_ACTIVITY_EVENT_KIND
-      ) {
-        duplicateActivityCount++;
-      }
-    };
-    user.on("room.event", duplicateListener);
-    await sendOpenProjectWebhook(
-      {
-        ...OPEN_PROJECT_PAYLOAD,
-        actor,
-        work_package: {
-          ...afterRemovalPackage,
-          lockVersion: 3,
-          subject: "re-added test 133",
-        },
-      },
-      testEnv.opts.config?.openProject?.webhook.secret!,
-      webhooksPort,
-    );
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    user.off("room.event", duplicateListener);
-    expect(duplicateActivityCount).toBe(0);
   });
 
   test("keeps one active anchor through update, remove, and re-add", async () => {

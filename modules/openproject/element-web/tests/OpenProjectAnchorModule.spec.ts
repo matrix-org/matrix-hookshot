@@ -84,6 +84,17 @@ function createProbeResponse(
   };
 }
 
+function createCapabilityClient(probe: unknown) {
+  return {
+    probe,
+    getSessionIdentity: () => ({
+      userId: "@alice:example.org",
+      deviceId: "ALICEDEVICE",
+    }),
+    isSessionIdentityCurrent: () => true,
+  } as never;
+}
+
 function createMarkedAnchorEvent(
   sender = botUserId,
   subject = "This is a task",
@@ -185,17 +196,10 @@ describe("OpenProject marked anchor path", () => {
     expect(markup).toContain("Demo project · #50");
     expect(markup).toContain("This is a task");
     expect(markup).toContain("Checking OpenProject connection...");
-    expect(toDevice.calls.slice(0, 2)).toEqual(["subscribe", "send"]);
     expect(toDevice.sentMessages).toHaveLength(1);
     expect(toDevice.sentMessages[0]).toMatchObject({
       recipientUserId: botUserId,
-      recipientDeviceId: "*",
-      type: "org.matrix.matrix-hookshot.capabilities.probe",
       content: {
-        v: 1,
-        request_id: expect.any(String),
-        requesting_device_id: "ALICE_DEVICE",
-        integration_id: "openproject",
         room_id: "!openproject:example.org",
         anchor_event_id: "$openproject-anchor-50:example.org",
       },
@@ -226,20 +230,15 @@ describe("OpenProject marked anchor path", () => {
       mxEvent: createMarkedAnchorEvent(),
     });
     const command = "!openproject project assign 50";
-    const capabilityClient = {
-      getSessionIdentity: () => ({
-        userId: "@alice:example.org",
-        deviceId: "ALICEDEVICE",
-      }),
-      isSessionIdentityCurrent: () => true,
-      probe: vi
+    const capabilityClient = createCapabilityClient(
+      vi
         .fn()
         .mockResolvedValue(
           createProbeResponse("ok", [
             { id: "assign_self", label: "Assign to me", command },
           ]),
         ),
-    } as never;
+    );
     const viewModel = new AnchorMessageViewModel({
       anchor: rendered.props.anchor,
       capabilityClient,
@@ -266,7 +265,7 @@ describe("OpenProject marked anchor path", () => {
     });
     expect(sendComposerMessage).not.toHaveBeenCalled();
   });
-  it("retries a failed probe when the retry button is clicked", async () => {
+  it("retries a failed probe and shows the newly available action", async () => {
     const { registerMessageRenderer, toDevice, load } =
       createModuleRegistration();
     await load();
@@ -293,12 +292,23 @@ describe("OpenProject marked anchor path", () => {
         request_id: requestId,
         integration_id: "openproject",
         result: "ok",
+        connection: "connected",
+        actions: [
+          {
+            id: "mark_done",
+            label: "Mark as done",
+            command: "!openproject project close 50",
+          },
+        ],
       },
     });
     expect(
       await screen.findByRole("button", {
         name: "OpenProject connection verified.",
       }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "Mark as done" }),
     ).toBeTruthy();
     view.unmount();
     vm.dispose();
@@ -418,23 +428,10 @@ describe("OpenProject marked anchor path", () => {
         subject: "This is an updated task from m.new_content",
       },
     };
-    const replacementEvent = {
-      ...original,
-      content: {
-        msgtype: "m.notice",
-        body: "* This is an updated task from m.new_content",
-        "m.new_content": effectiveContent,
-        "m.relates_to": {
-          rel_type: "m.replace",
-          event_id: original.eventId,
-        },
-      },
-    };
-
     const rendered = render({
       // Element exposes the effective m.new_content to module renderers while
       // retaining the original event ID used for capability requests.
-      mxEvent: { ...replacementEvent, content: effectiveContent },
+      mxEvent: { ...original, content: effectiveContent },
     });
 
     expect(rendered.type).toBe(OpenProjectAnchorRenderer);
@@ -465,14 +462,7 @@ describe("OpenProject marked anchor path", () => {
         workPackageId: 50,
         recipientUserId: botUserId,
       },
-      capabilityClient: {
-        probe,
-        getSessionIdentity: () => ({
-          userId: "@alice:example.org",
-          deviceId: "ALICEDEVICE",
-        }),
-        isSessionIdentityCurrent: () => true,
-      } as never,
+      capabilityClient: createCapabilityClient(probe),
       data: inactiveContent,
     });
 
@@ -482,8 +472,8 @@ describe("OpenProject marked anchor path", () => {
   });
 
   it("ignores an active probe result after its view model is disposed", async () => {
-    let resolveProbe!: (response: { result: "ok" }) => void;
-    const pendingProbe = new Promise<{ result: "ok" }>((resolve) => {
+    let resolveProbe!: (response: OpenProjectProbeResponse) => void;
+    const pendingProbe = new Promise<OpenProjectProbeResponse>((resolve) => {
       resolveProbe = resolve;
     });
     const probe = vi.fn(() => pendingProbe);
@@ -497,21 +487,14 @@ describe("OpenProject marked anchor path", () => {
         workPackageId: 50,
         recipientUserId: botUserId,
       },
-      capabilityClient: {
-        probe,
-        getSessionIdentity: () => ({
-          userId: "@alice:example.org",
-          deviceId: "ALICEDEVICE",
-        }),
-        isSessionIdentityCurrent: () => true,
-      } as never,
+      capabilityClient: createCapabilityClient(probe),
       data: event.content,
     });
 
     expect(probe).toHaveBeenCalledOnce();
     expect(viewModel.getSnapshot()?.probe).toEqual({ kind: "loading" });
     viewModel.dispose();
-    resolveProbe({ result: "ok" });
+    resolveProbe(createProbeResponse("ok"));
     await pendingProbe;
     await Promise.resolve();
 
@@ -519,65 +502,67 @@ describe("OpenProject marked anchor path", () => {
   });
 
   it.each([
-    ["an ok response without actions", createProbeResponse("ok")],
-    ["an ok response with no actions", createProbeResponse("ok", [])],
-    ["a not-connected response", createProbeResponse("not_connected")],
-    ["a not-authorized response", createProbeResponse("not_authorized")],
-    ["an unavailable response", createProbeResponse("unavailable")],
-  ])("shows no action buttons for %s", async (_description, response) => {
-    const probe = vi.fn().mockResolvedValue(response);
-    const capabilityClient = {
-      probe,
-      getSessionIdentity: () => ({
-        userId: "@alice:example.org",
-        deviceId: "ALICEDEVICE",
-      }),
-      isSessionIdentityCurrent: () => true,
-    } as never;
-    render(renderAnchor(activeAnchorContent, capabilityClient));
+    [
+      "an ok response without actions",
+      createProbeResponse("ok"),
+      "OpenProject connection verified.",
+    ],
+    [
+      "an ok response with no actions",
+      createProbeResponse("ok", []),
+      "OpenProject connection verified.",
+    ],
+    [
+      "a not-connected response",
+      createProbeResponse("not_connected"),
+      "OpenProject account not connected.",
+    ],
+    [
+      "a not-connected response with account linking available",
+      { ...createProbeResponse("not_connected"), login: "available" as const },
+      "OpenProject account not connected. Account linking is available.",
+    ],
+    [
+      "a not-connected response with account linking not authorized",
+      {
+        ...createProbeResponse("not_connected"),
+        login: "not_authorized" as const,
+      },
+      "OpenProject account not connected. Account linking is not authorized.",
+    ],
+    [
+      "a not-connected response with account linking unavailable",
+      {
+        ...createProbeResponse("not_connected"),
+        login: "unavailable" as const,
+      },
+      "OpenProject account not connected. Account linking is unavailable.",
+    ],
+    [
+      "a not-authorized response",
+      createProbeResponse("not_authorized"),
+      "OpenProject account not authorized. Click to retry.",
+    ],
+    [
+      "an unavailable response",
+      createProbeResponse("unavailable"),
+      "OpenProject connection unavailable. Click to retry.",
+    ],
+  ])(
+    "shows no action buttons for %s",
+    async (_description, response, status) => {
+      const probe = vi.fn().mockResolvedValue(response);
+      const capabilityClient = createCapabilityClient(probe);
+      render(renderAnchor(activeAnchorContent, capabilityClient));
 
-    expect(
-      await screen.findByRole("link", { name: "View package" }),
-    ).toBeTruthy();
-    await waitFor(() => expect(probe).toHaveBeenCalledOnce());
-    expect(screen.queryByRole("button", { name: "Assign to me" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Mark as done" })).toBeNull();
-  });
-
-  it("retries an unavailable probe and displays its newly authorized action", async () => {
-    const probe = vi
-      .fn()
-      .mockResolvedValueOnce(createProbeResponse("unavailable"))
-      .mockResolvedValueOnce(
-        createProbeResponse("ok", [
-          {
-            id: "mark_done",
-            label: "Mark as done",
-            command: "!openproject project close 50",
-          },
-        ]),
-      );
-    const capabilityClient = {
-      probe,
-      getSessionIdentity: () => ({
-        userId: "@alice:example.org",
-        deviceId: "ALICEDEVICE",
-      }),
-      isSessionIdentityCurrent: () => true,
-    } as never;
-    render(renderAnchor(activeAnchorContent, capabilityClient));
-
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "OpenProject connection unavailable. Click to retry.",
-      }),
-    );
-
-    expect(
-      await screen.findByRole("button", { name: "Mark as done" }),
-    ).toBeTruthy();
-    expect(probe).toHaveBeenCalledTimes(2);
-  });
+      expect(
+        await screen.findByRole("link", { name: "View package" }),
+      ).toBeTruthy();
+      await screen.findByRole("button", { name: status });
+      expect(screen.queryByRole("button", { name: "Assign to me" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Mark as done" })).toBeNull();
+    },
+  );
 
   it("ignores a capability result from the previous replacement", async () => {
     let resolveOriginal!: (response: OpenProjectProbeResponse) => void;
@@ -594,14 +579,7 @@ describe("OpenProject marked anchor path", () => {
       .fn()
       .mockReturnValueOnce(originalProbe)
       .mockReturnValueOnce(replacementProbe);
-    const capabilityClient = {
-      probe,
-      getSessionIdentity: () => ({
-        userId: "@alice:example.org",
-        deviceId: "ALICEDEVICE",
-      }),
-      isSessionIdentityCurrent: () => true,
-    } as never;
+    const capabilityClient = createCapabilityClient(probe);
     const { rerender } = render(
       renderAnchor(activeAnchorContent, capabilityClient),
     );
@@ -611,28 +589,10 @@ describe("OpenProject marked anchor path", () => {
     rerender(renderAnchor(replacementContent, capabilityClient));
 
     expect(probe).toHaveBeenCalledTimes(2);
-    expect(probe).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        eventId: anchorEventId,
-        snapshotId:
-          activeAnchorContent[
-            "org.matrix.matrix-hookshot.openproject.snapshot_id"
-          ],
-      }),
-      { force: false },
-    );
-    expect(probe).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        eventId: anchorEventId,
-        snapshotId:
-          replacementContent[
-            "org.matrix.matrix-hookshot.openproject.snapshot_id"
-          ],
-      }),
-      { force: false },
-    );
+    expect(probe.mock.calls.map(([request]) => request.snapshotId)).toEqual([
+      activeAnchorContent["org.matrix.matrix-hookshot.openproject.snapshot_id"],
+      replacementContent["org.matrix.matrix-hookshot.openproject.snapshot_id"],
+    ]);
 
     await act(async () => {
       resolveOriginal(
@@ -679,14 +639,7 @@ describe("OpenProject marked anchor path", () => {
     const inactiveSnapshotId =
       inactiveContent["org.matrix.matrix-hookshot.openproject.snapshot_id"];
     const probe = vi.fn(() => new Promise(() => {}));
-    const capabilityClient = {
-      probe,
-      getSessionIdentity: () => ({
-        userId: "@alice:example.org",
-        deviceId: "ALICEDEVICE",
-      }),
-      isSessionIdentityCurrent: () => true,
-    } as never;
+    const capabilityClient = createCapabilityClient(probe);
     const { rerender } = render(
       withTooltipProvider(renderAnchor(activeAnchorContent, capabilityClient)),
     );

@@ -2,6 +2,7 @@ import {
   HookshotCapabilitiesProbeRequest,
   HookshotLoginStartRequest,
   HookshotLoginStatusRequest,
+  isRecord,
   isVersionedHookshotAnchorEventContent,
 } from "../ToDeviceProtocol";
 import type {
@@ -76,10 +77,6 @@ type OpenProjectEvaluationFailure = Exclude<
   OpenProjectCardActionsResult,
   { status: "evaluated" }
 >;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function getOpenProjectProjectId(content: unknown): number | undefined {
   if (!isRecord(content)) {

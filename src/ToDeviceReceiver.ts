@@ -192,21 +192,8 @@ export class HookshotToDeviceReceiver {
     event: IAppserviceToDeviceEvent<unknown>,
     request: HookshotCapabilitiesProbeRequest,
   ): Promise<void> {
-    const integration = this.getIntegration(
-      event.to_user_id,
-      request.integration_id,
-    );
-    if (
-      !integration ||
-      !this.acceptRequest(
-        event.sender,
-        request.integration_id,
-        request.request_id,
-        "probe",
-      )
-    ) {
-      return;
-    }
+    const integration = this.getAcceptedIntegration(event, request, "probe");
+    if (!integration) return;
     const responseState = await integration.probeHandler(request, {
       sender: event.sender,
       recipientBotUserId: integration.botUserId,
@@ -231,21 +218,12 @@ export class HookshotToDeviceReceiver {
     event: IAppserviceToDeviceEvent<unknown>,
     request: HookshotLoginStartRequest,
   ): Promise<void> {
-    const integration = this.getIntegration(
-      event.to_user_id,
-      request.integration_id,
+    const integration = this.getAcceptedIntegration(
+      event,
+      request,
+      "login-start",
     );
-    if (
-      !integration ||
-      !this.acceptRequest(
-        event.sender,
-        request.integration_id,
-        request.request_id,
-        "login-start",
-      )
-    ) {
-      return;
-    }
+    if (!integration) return;
     const responseState = integration.loginStartHandler
       ? await integration.loginStartHandler(request, {
           sender: event.sender,
@@ -272,21 +250,12 @@ export class HookshotToDeviceReceiver {
     event: IAppserviceToDeviceEvent<unknown>,
     request: HookshotLoginStatusRequest,
   ): Promise<void> {
-    const integration = this.getIntegration(
-      event.to_user_id,
-      request.integration_id,
+    const integration = this.getAcceptedIntegration(
+      event,
+      request,
+      "login-status",
     );
-    if (
-      !integration ||
-      !this.acceptRequest(
-        event.sender,
-        request.integration_id,
-        request.request_id,
-        "login-status",
-      )
-    ) {
-      return;
-    }
+    if (!integration) return;
     const responseState = integration.loginStatusHandler
       ? await integration.loginStatusHandler(request, {
           sender: event.sender,
@@ -309,12 +278,24 @@ export class HookshotToDeviceReceiver {
     );
   }
 
-  private getIntegration(
-    toUserId: string,
-    integrationId: HookshotIntegrationId,
+  private getAcceptedIntegration(
+    event: IAppserviceToDeviceEvent<unknown>,
+    request: HookshotCapabilitiesProbeRequest,
+    requestKind: "probe" | "login-start" | "login-status",
   ): HookshotCapabilityEndpoint | undefined {
-    const integration = this.integrations.get(integrationId);
-    return integration?.botUserId === toUserId ? integration : undefined;
+    const integration = this.integrations.get(request.integration_id);
+    if (
+      integration?.botUserId !== event.to_user_id ||
+      !this.acceptRequest(
+        event.sender,
+        request.integration_id,
+        request.request_id,
+        requestKind,
+      )
+    ) {
+      return undefined;
+    }
+    return integration;
   }
 
   private acceptRequest(

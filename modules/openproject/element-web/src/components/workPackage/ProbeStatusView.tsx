@@ -20,41 +20,24 @@ export function ProbeStatusView({
     return null;
   }
 
+  let label = "OpenProject connection unavailable. Click to retry.";
+  let icon = <RestartIcon />;
+  let canRetry = true;
+
   if (state.kind === "loading") {
-    return (
-      <div aria-live="polite">
-        <IconButton
-          aria-label="Checking OpenProject connection..."
-          tooltip="Checking OpenProject connection..."
-          className={styles.statusIconButton}
-          disabled
-          noBackground
-        >
-          <SpinnerIcon className={styles.spinner} />
-        </IconButton>
-      </div>
-    );
-  }
-
-  if (state.kind === "result" && state.result === "ok") {
-    return (
-      <div aria-live="polite">
-        <IconButton
-          aria-label="OpenProject connection verified."
-          tooltip="OpenProject connection verified."
-          className={styles.statusIconButton}
-          disabled
-          noBackground
-        >
-          <CheckCircleIcon />
-        </IconButton>
-      </div>
-    );
-  }
-
-  if (state.kind === "result" && state.result === "not_connected") {
+    label = "Checking OpenProject connection...";
+    icon = <SpinnerIcon className={styles.spinner} />;
+    canRetry = false;
+  } else if (state.kind === "result" && state.response.result === "ok") {
+    label = "OpenProject connection verified.";
+    icon = <CheckCircleIcon />;
+    canRetry = false;
+  } else if (
+    state.kind === "result" &&
+    state.response.result === "not_connected"
+  ) {
     const loginState = state.response.login;
-    const statusLabel =
+    label =
       loginState === "available"
         ? "OpenProject account not connected. Account linking is available."
         : loginState === "not_authorized"
@@ -62,45 +45,27 @@ export function ProbeStatusView({
           : loginState === "unavailable"
             ? "OpenProject account not connected. Account linking is unavailable."
             : "OpenProject account not connected.";
-    return (
-      <div aria-live="polite">
-        <IconButton
-          aria-label={statusLabel}
-          tooltip={statusLabel}
-          className={styles.statusIconButton}
-          disabled
-          noBackground
-        >
-          <InfoIcon />
-        </IconButton>
-      </div>
-    );
-  }
-
-  if (state.kind === "result" && state.result === "not_authorized") {
-    return (
-      <div aria-live="polite">
-        <IconButton
-          destructive
-          aria-label="OpenProject account not authorized. Click to retry."
-          tooltip="OpenProject account not authorized. Click to retry."
-          onClick={onRetry}
-        >
-          <RestartIcon />
-        </IconButton>
-      </div>
-    );
+    icon = <InfoIcon />;
+    canRetry = false;
+  } else if (
+    state.kind === "result" &&
+    state.response.result === "not_authorized"
+  ) {
+    label = "OpenProject account not authorized. Click to retry.";
   }
 
   return (
     <div aria-live="polite">
       <IconButton
-        destructive
-        aria-label="OpenProject connection unavailable. Click to retry."
-        tooltip="OpenProject connection unavailable. Click to retry."
-        onClick={onRetry}
+        aria-label={label}
+        tooltip={label}
+        className={canRetry ? undefined : styles.statusIconButton}
+        disabled={!canRetry}
+        noBackground={!canRetry}
+        destructive={canRetry}
+        onClick={canRetry ? onRetry : undefined}
       >
-        <RestartIcon />
+        {icon}
       </IconButton>
     </div>
   );
