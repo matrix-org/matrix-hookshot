@@ -5,6 +5,11 @@
     "incremental": false,
     "noEmit": true
   },
-  "include": ["tests/**/*.ts", "tests/**/*.tsx"],
+  "include": [
+    "tests/**/*.ts",
+    "tests/**/*.tsx",
+    "packages/common/tests/**/*.ts",
+    "packages/common/tests/**/*.tsx"
+  ],
   "exclude": ["node_modules", "lib", "public"]
 }

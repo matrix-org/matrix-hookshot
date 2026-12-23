@@ -25,6 +25,7 @@ WORKDIR /src
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY modules ./modules
+COPY packages ./packages
 
 # Install pnpm (https://pnpm.io/docker#adding-pnpm-to-your-own-image)
 COPY --from=pnpm /opt/pnpm /opt/pnpm
@@ -47,6 +48,7 @@ RUN apt-get update && apt-get install -y openssl ca-certificates
 
 COPY --from=builder /src/pnpm-lock.yaml /src/package.json /src/pnpm-workspace.yaml ./
 COPY --from=builder /cache/pnpm-store /cache/pnpm-store
+COPY --from=builder --exclude=common/src/i18n/drafts /src/packages ./packages
 
 # Install pnpm (https://pnpm.io/docker#adding-pnpm-to-your-own-image)
 COPY --from=pnpm /opt/pnpm /opt/pnpm

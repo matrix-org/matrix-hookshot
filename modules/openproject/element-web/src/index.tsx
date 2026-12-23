@@ -6,6 +6,7 @@ import type {
   Module,
   ModuleFactory,
 } from "@element-hq/element-web-module-api";
+import { TranslationProvider } from "./i18n/TranslationProvider";
 import { OpenProjectMessageRenderer } from "./OpenProjectMessageRenderer";
 import type { OpenProjectContent } from "./models/OpenProjectMatrixEventContent";
 
@@ -30,7 +31,9 @@ class HookshotOpenProjectModule implements Module {
       (props) => {
         const content = props.mxEvent.content;
         return (
-          <OpenProjectMessageRenderer data={content as OpenProjectContent} />
+          <TranslationProvider clientLanguage={this.api.i18n?.language}>
+            <OpenProjectMessageRenderer data={content as OpenProjectContent} />
+          </TranslationProvider>
         );
       },
       { allowEditingEvent: false },

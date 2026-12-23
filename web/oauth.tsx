@@ -4,6 +4,7 @@ import "./oauth.scss";
 import { render } from "preact";
 import "preact/devtools";
 import type { OAuthPageParams } from "../src/github/Router";
+import { TranslationProvider } from "./i18n/TranslationProvider";
 
 const root = document.getElementsByTagName("main")[0];
 
@@ -74,5 +75,10 @@ function RenderOAuth() {
 }
 
 if (root) {
-  render(<RenderOAuth />, root);
+  render(
+    <TranslationProvider>
+      <RenderOAuth />
+    </TranslationProvider>,
+    root,
+  );
 }
