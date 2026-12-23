@@ -429,37 +429,20 @@ describe("authenticated Hookshot probe", () => {
     expect(services.evaluateCardActions).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [
-      "an inactive event",
-      { getAnchorEvent: vi.fn().mockResolvedValue(inactiveEvent) },
-    ],
-    [
-      "a disconnected project",
-      { getOpenProjectConnections: vi.fn().mockReturnValue([]) },
-    ],
-    [
-      "a missing anchor",
-      { getOpenProjectAnchorState: vi.fn().mockResolvedValue(null) },
-    ],
-  ])(
-    "does not reveal %s to a user outside the room",
-    async (_label, overrides) => {
-      const services = createServices({
-        ...overrides,
-        assertRoomReadAccess: vi
-          .fn()
-          .mockRejectedValue(new Error("not joined")),
-      });
-      await expect(
-        createOpenProjectProbeHandler(services)(request, {
-          sender,
-          recipientBotUserId: botUserId,
-        }),
-      ).resolves.toEqual({ result: "not_authorized" });
-      expect(services.getOpenProjectAnchorState).not.toHaveBeenCalled();
-    },
-  );
+  it("does not reveal anchor state to a user outside the room", async () => {
+    const services = createServices({
+      getAnchorEvent: vi.fn().mockResolvedValue(inactiveEvent),
+      assertRoomReadAccess: vi.fn().mockRejectedValue(new Error("not joined")),
+    });
+    await expect(
+      createOpenProjectProbeHandler(services)(request, {
+        sender,
+        recipientBotUserId: botUserId,
+      }),
+    ).resolves.toEqual({ result: "not_authorized" });
+    expect(services.getOpenProjectConnections).not.toHaveBeenCalled();
+    expect(services.getOpenProjectAnchorState).not.toHaveBeenCalled();
+  });
 
   it.each([
     [

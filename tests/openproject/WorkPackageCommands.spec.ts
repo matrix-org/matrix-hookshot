@@ -166,7 +166,7 @@ describe("OpenProjectWorkPackageCommandService", () => {
   });
 
   describe("closeWorkPackage", () => {
-    it("delegates closing to the execution service without another client lookup", async () => {
+    it("delegates closing with a comment without another client lookup", async () => {
       const {
         service,
         context,
@@ -180,13 +180,14 @@ describe("OpenProjectWorkPackageCommandService", () => {
         "@alice:example.org",
         undefined,
         String(WORK_PACKAGE.id),
+        "Resolved in the release",
       );
 
       expect(executeMarkDoneCommand).toHaveBeenCalledWith(
         "@alice:example.org",
         context,
         WORK_PACKAGE.id,
-        undefined,
+        "Resolved in the release",
       );
       expect(getOpenProjectForUser).not.toHaveBeenCalled();
       expect(getStatuses).not.toHaveBeenCalled();
@@ -303,24 +304,6 @@ describe("OpenProjectWorkPackageCommandService", () => {
         expect(updateWorkPackage).not.toHaveBeenCalled();
       },
     );
-
-    it("preserves multiword explicit-ID comments", async () => {
-      const { service, executeMarkDoneCommand } = createHarness();
-
-      await service.closeWorkPackage(
-        "@alice:example.org",
-        undefined,
-        String(WORK_PACKAGE.id),
-        "Resolved in the release",
-      );
-
-      expect(executeMarkDoneCommand).toHaveBeenCalledWith(
-        "@alice:example.org",
-        expect.anything(),
-        WORK_PACKAGE.id,
-        "Resolved in the release",
-      );
-    });
 
     it("reports a comment failure after the close succeeds", async () => {
       const { service, executeMarkDoneCommand } = createHarness();

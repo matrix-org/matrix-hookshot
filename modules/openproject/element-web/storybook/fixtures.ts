@@ -1,4 +1,10 @@
 import markdown from "markdown-it";
+import {
+  OPENPROJECT_ANCHOR_EVENT_KIND,
+  OPENPROJECT_ANCHOR_STATE_ACTIVE,
+  OPENPROJECT_EVENT_SCHEMA_VERSION,
+  type OpenProjectActiveAnchorContent,
+} from "@matrix-hookshot/common/openproject";
 import type {
   OpenProjectContent,
   OpenProjectDescription,
@@ -67,6 +73,25 @@ export const minimalWorkPackage: OpenProjectWorkPackageContent = {
   status,
   type,
 };
+
+export const minimalAnchorContent = {
+  "org.matrix.matrix-hookshot.openproject.work_package": {
+    ...minimalWorkPackage,
+    date: null,
+    dueDate: null,
+    deadline: null,
+    status: { ...minimalWorkPackage.status, isClosed: false },
+  },
+  "org.matrix.matrix-hookshot.openproject.project": project,
+  "org.matrix.matrix-hookshot.openproject.schema_version":
+    OPENPROJECT_EVENT_SCHEMA_VERSION,
+  "org.matrix.matrix-hookshot.openproject.event_kind":
+    OPENPROJECT_ANCHOR_EVENT_KIND,
+  "org.matrix.matrix-hookshot.openproject.anchor_state":
+    OPENPROJECT_ANCHOR_STATE_ACTIVE,
+  "org.matrix.matrix-hookshot.openproject.snapshot_id":
+    "storybook-active-minimal",
+} satisfies OpenProjectActiveAnchorContent;
 
 export const describedWorkPackage: OpenProjectWorkPackageContent = {
   ...minimalWorkPackage,
