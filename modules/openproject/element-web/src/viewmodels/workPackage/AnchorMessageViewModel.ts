@@ -18,7 +18,6 @@ export type AnchorProbeState =
   | { readonly kind: "loading" }
   | {
       readonly kind: "result";
-      readonly result: OpenProjectProbeResponse["result"];
       readonly response: OpenProjectProbeResponse;
     }
   | { readonly kind: "unavailable" }
@@ -184,7 +183,7 @@ export class AnchorMessageViewModel
         }
         this.probeSessionIdentity = sessionIdentity;
         this.snapshot.merge({
-          probe: { kind: "result", result: response.result, response },
+          probe: { kind: "result", response },
         });
       }
     } catch {

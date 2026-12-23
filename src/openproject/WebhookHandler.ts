@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { MatrixError } from "matrix-bot-sdk";
 import { Logger } from "matrix-appservice-bridge";
 import type { OpenProjectEventsNames } from "../Connections/OpenProjectConnection";
 import type { IBridgeStorageProvider } from "../stores/StorageProvider";
@@ -32,10 +31,6 @@ export interface OpenProjectWebhookHandlerContext {
     extraContent?: object,
     opts?: { inline: boolean },
   ): Promise<string>;
-}
-
-function isMissingAnchorError(error: unknown): error is MatrixError {
-  return error instanceof MatrixError && error.errcode === "M_NOT_FOUND";
 }
 
 /** Processes work package webhook updates into timeline and activity events. */
@@ -143,35 +138,20 @@ export class OpenProjectWebhookHandler {
             this.context.baseURL,
             { snapshotId: randomUUID() },
           );
-          let missingAnchor = false;
-          try {
-            await this.context.sendEvent(replacement.body, replacement, {
-              inline: false,
-            });
-          } catch (error) {
-            if (!isMissingAnchorError(error)) {
-              throw error;
-            }
-            missingAnchor = true;
-            await this.context.storage.deleteOpenProjectAnchorState(
-              this.context.connectionId,
-              workPackage.id,
-            );
-            log.info(
-              `Removing missing OpenProject anchor ${activeAnchor.anchorEventId} for ${this.context.connectionId}/${workPackage.id}`,
-            );
-          }
-          if (!missingAnchor) {
-            await this.context.storage.setOpenProjectAnchorState(
-              this.context.connectionId,
-              workPackage.id,
-              {
-                anchorEventId: activeAnchor.anchorEventId,
-                lockVersion: workPackage.lockVersion,
-                lastContent: replacement["m.new_content"],
-              },
-            );
-          }
+          // A send error does not prove the anchor is missing. A later webhook
+          // can try again, but there is no automatic retry.
+          await this.context.sendEvent(replacement.body, replacement, {
+            inline: false,
+          });
+          await this.context.storage.setOpenProjectAnchorState(
+            this.context.connectionId,
+            workPackage.id,
+            {
+              anchorEventId: activeAnchor.anchorEventId,
+              lockVersion: workPackage.lockVersion,
+              lastContent: replacement["m.new_content"],
+            },
+          );
         }
       } catch (error) {
         log.warn(

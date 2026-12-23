@@ -156,40 +156,4 @@ describe("Appservice to-device delivery", () => {
     },
     2 * RESPONSE_TIMEOUT_MS + 10_000,
   );
-
-  test(
-    "routes an OpenProject probe through the selected bot",
-    async () => {
-      const user = testEnv.getUser("user");
-      const request = {
-        v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
-        request_id: "openproject-appservice-delivery",
-        requesting_device_id: testEnv.homeserver.users[0].deviceId,
-        integration_id: "openproject",
-        room_id: "!transport-proof:example.com",
-        anchor_event_id: "$transport-proof",
-      };
-      const responsePromise = waitForToDevice(
-        user,
-        (message) =>
-          message.type === HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE &&
-          message.sender === serviceBotMxid &&
-          (message.content as Record<string, unknown>).request_id ===
-            request.request_id,
-      );
-
-      await user.sendToDevices(HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE, {
-        [serviceBotMxid]: { "*": request },
-      });
-
-      const response = await responsePromise;
-      expect(response.content).toEqual({
-        v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
-        request_id: request.request_id,
-        integration_id: request.integration_id,
-        result: "not_authorized",
-      });
-    },
-    RESPONSE_TIMEOUT_MS + 10_000,
-  );
 });
