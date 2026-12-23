@@ -515,13 +515,11 @@ describe("authenticated Hookshot probe", () => {
   );
 
   it("uses a current anchor even if another connection has invalid storage", async () => {
-    const evaluateCardActions = vi
-      .fn()
-      .mockResolvedValue({
-        status: "evaluated",
-        assignSelf: { status: "ineligible" },
-        markDone: { status: "ineligible" },
-      });
+    const evaluateCardActions = vi.fn().mockResolvedValue({
+      status: "evaluated",
+      assignSelf: { status: "ineligible" },
+      markDone: { status: "ineligible" },
+    });
     const connection = {
       connectionId: "one",
       roomId,
