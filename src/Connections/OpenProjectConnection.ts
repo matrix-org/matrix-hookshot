@@ -553,6 +553,28 @@ export class OpenProjectConnection
     );
   }
 
+  private async createTimelineAnchor(
+    workPackage: OpenProjectWebhookPayloadWorkPackage["work_package"],
+  ): Promise<void> {
+    const content = formatWorkPackageAnchorContent(
+      workPackage,
+      this.config.baseURL,
+      { snapshotId: randomUUID() },
+    );
+    const anchorEventId = await this.sendEvent(content.body, content, {
+      inline: false,
+    });
+    await this.storage.setOpenProjectAnchorState(
+      this.connectionId,
+      workPackage.id,
+      {
+        anchorEventId,
+        lockVersion: workPackage.lockVersion,
+        lastContent: content,
+      },
+    );
+  }
+
   public async onStateUpdate(stateEv: HookshotMatrixEvent<unknown>) {
     // Check the grant against the *new* state, as the update may change the project.
     const newState = this.validateConnectionState(stateEv.content);
@@ -579,23 +601,7 @@ export class OpenProjectConnection
           workPackage.id,
         );
         if (!existing && this.state.anchors.includes("work_package:created")) {
-          const content = formatWorkPackageAnchorContent(
-            workPackage,
-            this.config.baseURL,
-            { snapshotId: randomUUID() },
-          );
-          const anchorEventId = await this.sendEvent(content.body, content, {
-            inline: false,
-          });
-          await this.storage.setOpenProjectAnchorState(
-            this.connectionId,
-            workPackage.id,
-            {
-              anchorEventId,
-              lockVersion: workPackage.lockVersion,
-              lastContent: content,
-            },
-          );
+          await this.createTimelineAnchor(workPackage);
         } else if (existing && workPackage.lockVersion > existing.lockVersion) {
           const replacement = formatWorkPackageAnchorReplacement(
             existing.anchorEventId,
@@ -817,23 +823,7 @@ export class OpenProjectConnection
         return;
       }
 
-      const content = formatWorkPackageAnchorContent(
-        workPackage,
-        this.config.baseURL,
-        { snapshotId: randomUUID() },
-      );
-      const anchorEventId = await this.sendEvent(content.body, content, {
-        inline: false,
-      });
-      await this.storage.setOpenProjectAnchorState(
-        this.connectionId,
-        workPackage.id,
-        {
-          anchorEventId,
-          lockVersion: workPackage.lockVersion,
-          lastContent: content,
-        },
-      );
+      await this.createTimelineAnchor(workPackage);
     });
   }
 
