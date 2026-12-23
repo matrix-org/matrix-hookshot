@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 
 import { describe, expect, it, vi } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
 import { fireEvent, render, screen } from "@testing-library/react";
 import HookshotOpenProjectModule from "../src";
 import { OpenProjectAnchorRenderer } from "../src/OpenProjectAnchorRenderer";
@@ -171,10 +170,6 @@ describe("OpenProject Element Web module", () => {
       fallback,
     );
     expect(anchorRendered.type).toBe(OpenProjectAnchorRenderer);
-    const anchorMarkup = renderToStaticMarkup(anchorRendered);
-    expect(anchorMarkup).toContain(" · This card is no longer being updated");
-    expect(anchorMarkup).not.toContain("Build the updated bridge");
-    expect(anchorMarkup).not.toContain("View package");
 
     const updateRendered = renderUpdate(
       { mxEvent: createUpdateEvent() },

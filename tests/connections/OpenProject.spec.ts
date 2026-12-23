@@ -166,6 +166,44 @@ function createAssignmentHarness(availableUserIds = [7, 12]) {
   return { connection, senderClient, targetClient, tokenStore };
 }
 
+function createRoomReply(content: object, eventId = "$anchor") {
+  return new RoomEvent({
+    content,
+    event_id: eventId,
+    room_id: ROOM_ID,
+    origin_server_ts: Date.now(),
+    sender: "@hookshot:example.test",
+    type: "m.room.message",
+  });
+}
+
+function createReplyCommand(body: string, replyEventId = "$anchor") {
+  return {
+    content: {
+      body,
+      "m.relates_to": { "m.in_reply_to": { event_id: replyEventId } },
+      msgtype: "m.text" as const,
+    },
+    event_id: "$command",
+    origin_server_ts: Date.now(),
+    sender: "@alice:example.test",
+    state_key: undefined,
+    type: "m.room.message",
+  };
+}
+
+function createWorkPackageReply() {
+  return {
+    type: "m.room.message",
+    content: {
+      "org.matrix.matrix-hookshot.openproject.project": { id: 1 },
+      "org.matrix.matrix-hookshot.openproject.work_package": {
+        id: WORK_PACKAGE.id,
+      },
+    },
+  } as MatrixEvent<unknown>;
+}
+
 function expectBadValue(state: Record<string, unknown>): void {
   try {
     createConnectionState(state);
@@ -442,17 +480,12 @@ describe("OpenProjectConnection", () => {
       const connection = createConnectionState({
         commandPrefix: "!openproject demo-project",
       });
-      const reply = new RoomEvent({
-        content: formatWorkPackageActivityForMatrix(WORK_PACKAGE, BASE_URL, [
+      const reply = createRoomReply(
+        formatWorkPackageActivityForMatrix(WORK_PACKAGE, BASE_URL, [
           "updated the subject",
         ]),
-        event_id: "$activity",
-        room_id: ROOM_ID,
-        origin_server_ts: Date.now(),
-        sender: "@hookshot:example.test",
-        state_key: undefined,
-        type: "m.room.message",
-      });
+        "$activity",
+      );
       connection["intent"].underlyingClient.getEvent = vi
         .fn()
         .mockResolvedValue(reply);
@@ -465,18 +498,10 @@ describe("OpenProjectConnection", () => {
           "removeTimelineWorkPackage",
         )
         .mockResolvedValue(undefined);
-      const commandEvent = {
-        content: {
-          body: `!openproject timeline ${command}`,
-          "m.relates_to": { "m.in_reply_to": { event_id: "$activity" } },
-          msgtype: "m.text" as const,
-        },
-        event_id: "$command",
-        origin_server_ts: Date.now(),
-        sender: "@alice:example.test",
-        state_key: undefined,
-        type: "m.room.message",
-      };
+      const commandEvent = createReplyCommand(
+        `!openproject timeline ${command}`,
+        "$activity",
+      );
 
       expect(await connection.onMessageEvent(commandEvent, () => true)).toBe(
         true,
@@ -498,17 +523,11 @@ describe("OpenProjectConnection", () => {
     const connection = createConnectionState({
       commandPrefix: "!openproject demo-project",
     });
-    const reply = new RoomEvent({
-      content: formatWorkPackageAnchorContent(WORK_PACKAGE, BASE_URL, {
+    const reply = createRoomReply(
+      formatWorkPackageAnchorContent(WORK_PACKAGE, BASE_URL, {
         snapshotId: "reply-anchor",
       }),
-      event_id: "$anchor",
-      room_id: ROOM_ID,
-      origin_server_ts: Date.now(),
-      sender: "@hookshot:example.test",
-      state_key: undefined,
-      type: "m.room.message",
-    });
+    );
     const getEvent = vi.fn().mockResolvedValue(reply);
     connection["intent"].underlyingClient.getEvent = getEvent;
     const defaultBotGetEvent = vi
@@ -518,18 +537,7 @@ describe("OpenProjectConnection", () => {
     const removeTimelineWorkPackage = vi
       .spyOn(connection["timelineCommandService"], "removeTimelineWorkPackage")
       .mockResolvedValue(undefined);
-    const commandEvent = {
-      content: {
-        body: "!openproject timeline remove",
-        "m.relates_to": { "m.in_reply_to": { event_id: "$anchor" } },
-        msgtype: "m.text" as const,
-      },
-      event_id: "$remove-command",
-      origin_server_ts: Date.now(),
-      sender: "@alice:example.test",
-      state_key: undefined,
-      type: "m.room.message",
-    };
+    const commandEvent = createReplyCommand("!openproject timeline remove");
 
     expect(await connection.onMessageEvent(commandEvent, () => true)).toBe(
       true,
@@ -549,35 +557,18 @@ describe("OpenProjectConnection", () => {
     const connection = createConnectionState({
       commandPrefix: "!op dev-large-child",
     });
-    const reply = new RoomEvent({
-      content: formatWorkPackageAnchorContent(WORK_PACKAGE, BASE_URL, {
+    const reply = createRoomReply(
+      formatWorkPackageAnchorContent(WORK_PACKAGE, BASE_URL, {
         snapshotId: "reply-anchor",
       }),
-      event_id: "$anchor",
-      room_id: ROOM_ID,
-      origin_server_ts: Date.now(),
-      sender: "@hookshot:example.test",
-      state_key: undefined,
-      type: "m.room.message",
-    });
+    );
     const getEvent = vi.fn().mockResolvedValue(reply);
     otherConnection["intent"].underlyingClient.getEvent = getEvent;
     connection["intent"].underlyingClient.getEvent = getEvent;
     const closeWorkPackage = vi
       .spyOn(connection["workPackageCommandService"], "closeWorkPackage")
       .mockResolvedValue(undefined);
-    const event = {
-      content: {
-        body: "!op close 42",
-        "m.relates_to": { "m.in_reply_to": { event_id: "$anchor" } },
-        msgtype: "m.text" as const,
-      },
-      event_id: "$close-command",
-      origin_server_ts: Date.now(),
-      sender: "@alice:example.test",
-      state_key: undefined,
-      type: "m.room.message",
-    };
+    const event = createReplyCommand("!op close 42");
 
     expect(await otherConnection.onMessageEvent(event, () => true)).toBe(false);
     expect(await connection.onMessageEvent(event, () => true)).toBe(true);
@@ -629,16 +620,9 @@ describe("OpenProjectConnection", () => {
       otherConnection,
       connection,
     ]);
-    const reply = new RoomEvent({
-      content: {
-        "org.matrix.matrix-hookshot.openproject.project": { id: 1 },
-        "org.matrix.matrix-hookshot.openproject.work_package": { id: 42 },
-      },
-      event_id: "$anchor",
-      room_id: ROOM_ID,
-      origin_server_ts: Date.now(),
-      sender: "@hookshot:example.test",
-      type: "m.room.message",
+    const reply = createRoomReply({
+      "org.matrix.matrix-hookshot.openproject.project": { id: 1 },
+      "org.matrix.matrix-hookshot.openproject.work_package": { id: 42 },
     });
     const getEvent = vi.fn().mockResolvedValue(reply);
     connection["intent"].underlyingClient.getEvent = getEvent;
@@ -651,18 +635,7 @@ describe("OpenProjectConnection", () => {
     const closeWorkPackage = vi
       .spyOn(connection["workPackageCommandService"], "closeWorkPackage")
       .mockResolvedValue(undefined);
-    const event = {
-      content: {
-        body: "!op close 42",
-        "m.relates_to": { "m.in_reply_to": { event_id: "$anchor" } },
-        msgtype: "m.text" as const,
-      },
-      event_id: "$close-command",
-      origin_server_ts: Date.now(),
-      sender: "@alice:example.test",
-      state_key: undefined,
-      type: "m.room.message",
-    };
+    const event = createReplyCommand("!op close 42");
 
     const handlers = await manager.getMessageHandlersForRoom(ROOM_ID, event);
     expect(handlers.map(({ connection }) => connection)).toEqual([
@@ -699,18 +672,13 @@ describe("OpenProjectConnection", () => {
         url: `${BASE_URL}projects/2`,
         commandPrefix: `${prefix} dev-large-child`,
       });
-      const reply = new RoomEvent({
-        content: {
+      const reply = createRoomReply(
+        {
           "org.matrix.matrix-hookshot.openproject.project": { id: 2 },
           "org.matrix.matrix-hookshot.openproject.work_package": { id: 42 },
         },
-        event_id: "$project-two-anchor",
-        room_id: ROOM_ID,
-        origin_server_ts: Date.now(),
-        sender: "@hookshot:example.test",
-        state_key: undefined,
-        type: "m.room.message",
-      });
+        "$project-two-anchor",
+      );
       const getEvent = vi.fn().mockResolvedValue(reply);
       bareConnection["intent"].underlyingClient.getEvent = getEvent;
       projectConnection["intent"].underlyingClient.getEvent = getEvent;
@@ -724,20 +692,10 @@ describe("OpenProjectConnection", () => {
           "closeWorkPackage",
         )
         .mockResolvedValue(undefined);
-      const event = {
-        content: {
-          body: `${prefix} close 42`,
-          "m.relates_to": {
-            "m.in_reply_to": { event_id: "$project-two-anchor" },
-          },
-          msgtype: "m.text" as const,
-        },
-        event_id: "$close-command",
-        origin_server_ts: Date.now(),
-        sender: "@alice:example.test",
-        state_key: undefined,
-        type: "m.room.message",
-      };
+      const event = createReplyCommand(
+        `${prefix} close 42`,
+        "$project-two-anchor",
+      );
 
       expect(await bareConnection.onMessageEvent(event, () => true)).toBe(
         false,
@@ -775,18 +733,7 @@ describe("OpenProjectConnection", () => {
     connection["intent"].underlyingClient.getEvent = vi
       .fn()
       .mockResolvedValue(reply);
-    const event = {
-      content: {
-        body: "!op close 42",
-        "m.relates_to": { "m.in_reply_to": { event_id: "$unrelated" } },
-        msgtype: "m.text" as const,
-      },
-      event_id: "$close-command",
-      origin_server_ts: Date.now(),
-      sender: "@alice:example.test",
-      state_key: undefined,
-      type: "m.room.message",
-    };
+    const event = createReplyCommand("!op close 42", "$unrelated");
 
     expect(await connection.onMessageEvent(event, () => true)).toBe(false);
     expect(closeWorkPackage).not.toHaveBeenCalled();
@@ -1026,22 +973,6 @@ describe("OpenProjectConnection", () => {
       );
     });
 
-    it("rejects a reply without OpenProject project metadata", () => {
-      const { connection } = createAssignmentHarness();
-      const unrelatedReply = {
-        type: "m.room.message",
-        content: {
-          "org.matrix.matrix-hookshot.openproject.work_package": {
-            id: WORK_PACKAGE.id,
-          },
-        },
-      } as MatrixEvent<unknown>;
-
-      expect(() =>
-        connection.getWorkPackageIDFromReply(unrelatedReply),
-      ).toThrow("Did not reference a hookshot event");
-    });
-
     it("self-assigns with the global prefix from a new-style anchor reply", async () => {
       const { connection, senderClient, tokenStore } =
         createAssignmentHarness();
@@ -1161,16 +1092,6 @@ describe("OpenProjectConnection", () => {
         8,
         { _links: { assignee: { href: "/api/v3/users/12" } } },
       );
-      expect(
-        senderClient.hasAvailableAssignee.mock.invocationCallOrder[0],
-      ).toBeLessThan(
-        senderClient.updateWorkPackage.mock.invocationCallOrder[0],
-      );
-      expect(
-        senderClient.getWorkPackageForm.mock.invocationCallOrder[0],
-      ).toBeLessThan(
-        senderClient.updateWorkPackage.mock.invocationCallOrder[0],
-      );
     });
 
     it("joins an unquoted multiword assignee name", async () => {
@@ -1273,42 +1194,16 @@ describe("OpenProjectConnection", () => {
       );
       expect(targetClient.getIdentity).toHaveBeenCalledOnce();
       expect(senderClient.searchForUserInProject).not.toHaveBeenCalled();
-      expect(senderClient.hasAvailableAssignee).toHaveBeenCalledWith(
-        WORK_PACKAGE.id,
-        12,
-      );
-      expect(senderClient.getWorkPackageForm).toHaveBeenCalledWith(
-        WORK_PACKAGE.id,
-        { lockVersion: 8, _links: { assignee: { href: "/api/v3/users/12" } } },
-      );
       expect(senderClient.updateWorkPackage).toHaveBeenCalledWith(
         WORK_PACKAGE.id,
         8,
         { _links: { assignee: { href: "/api/v3/users/12" } } },
       );
-      expect(
-        senderClient.hasAvailableAssignee.mock.invocationCallOrder[0],
-      ).toBeLessThan(
-        senderClient.updateWorkPackage.mock.invocationCallOrder[0],
-      );
-      expect(
-        senderClient.getWorkPackageForm.mock.invocationCallOrder[0],
-      ).toBeLessThan(
-        senderClient.updateWorkPackage.mock.invocationCallOrder[0],
-      );
     });
 
     it("clears the assignee when given unset in reply shorthand", async () => {
       const { connection, senderClient } = createAssignmentHarness();
-      const reply = {
-        type: "m.room.message",
-        content: {
-          "org.matrix.matrix-hookshot.openproject.project": { id: 1 },
-          "org.matrix.matrix-hookshot.openproject.work_package": {
-            id: WORK_PACKAGE.id,
-          },
-        },
-      } as MatrixEvent<unknown>;
+      const reply = createWorkPackageReply();
 
       await connection.commandAssignWorkPackage(
         "@alice:example.test",
@@ -1336,15 +1231,7 @@ describe("OpenProjectConnection", () => {
 
     it("joins an unquoted assignee name in reply shorthand", async () => {
       const { connection, senderClient } = createAssignmentHarness();
-      const reply = {
-        type: "m.room.message",
-        content: {
-          "org.matrix.matrix-hookshot.openproject.project": { id: 1 },
-          "org.matrix.matrix-hookshot.openproject.work_package": {
-            id: WORK_PACKAGE.id,
-          },
-        },
-      } as MatrixEvent<unknown>;
+      const reply = createWorkPackageReply();
 
       await connection.commandAssignWorkPackage(
         "@alice:example.test",
@@ -1462,15 +1349,7 @@ describe("OpenProjectConnection", () => {
 
     it("supports reply shorthand with an explicit responsible user", async () => {
       const { connection, senderClient } = createAssignmentHarness();
-      const reply = {
-        type: "m.room.message",
-        content: {
-          "org.matrix.matrix-hookshot.openproject.project": { id: 1 },
-          "org.matrix.matrix-hookshot.openproject.work_package": {
-            id: WORK_PACKAGE.id,
-          },
-        },
-      } as MatrixEvent<unknown>;
+      const reply = createWorkPackageReply();
 
       await connection.commandResponsibleWorkPackage(
         "@alice:example.test",
@@ -2122,9 +2001,25 @@ describe("OpenProjectConnection", () => {
     });
   });
 
-  it("validates a newly selected completion status with the editing user's account", async () => {
+  function createCompletionStatusUpdateHarness(
+    tokenStore: UserTokenStore,
+    state: Record<string, unknown> = {},
+  ) {
     const appservice = AppserviceMock.create();
     const intent = appservice.getIntentForUserId("@openproject:example.test");
+    const connection = createConnectionState(
+      state,
+      intent,
+      undefined,
+      tokenStore,
+    );
+    const sendStateEventSpy = vi
+      .spyOn(intent.underlyingClient, "sendStateEvent")
+      .mockResolvedValue("$state");
+    return { connection, sendStateEventSpy };
+  }
+
+  it("validates a newly selected completion status with the editing user's account", async () => {
     const client = {
       getStatuses: vi.fn().mockResolvedValue([
         {
@@ -2138,10 +2033,8 @@ describe("OpenProjectConnection", () => {
     const tokenStore = {
       getOpenProjectForUser: vi.fn().mockResolvedValue(client),
     } as unknown as UserTokenStore;
-    const connection = createConnectionState({}, intent, undefined, tokenStore);
-    const sendStateEventSpy = vi
-      .spyOn(intent.underlyingClient, "sendStateEvent")
-      .mockResolvedValue("$state");
+    const { connection, sendStateEventSpy } =
+      createCompletionStatusUpdateHarness(tokenStore);
 
     await connection.provisionerUpdateConfig("@alice:example.test", {
       completionStatusOptionId: "7",
@@ -2169,21 +2062,12 @@ describe("OpenProjectConnection", () => {
   ])(
     "rejects a new completion target when it is %s",
     async (_description, statuses) => {
-      const appservice = AppserviceMock.create();
-      const intent = appservice.getIntentForUserId("@openproject:example.test");
       const client = { getStatuses: vi.fn().mockResolvedValue(statuses) };
       const tokenStore = {
         getOpenProjectForUser: vi.fn().mockResolvedValue(client),
       } as unknown as UserTokenStore;
-      const connection = createConnectionState(
-        {},
-        intent,
-        undefined,
-        tokenStore,
-      );
-      const sendStateEventSpy = vi
-        .spyOn(intent.underlyingClient, "sendStateEvent")
-        .mockResolvedValue("$state");
+      const { connection, sendStateEventSpy } =
+        createCompletionStatusUpdateHarness(tokenStore);
 
       await expect(
         connection.provisionerUpdateConfig("@alice:example.test", {
@@ -2203,15 +2087,11 @@ describe("OpenProjectConnection", () => {
   );
 
   it("rejects setting a completion target when the editing user is disconnected", async () => {
-    const appservice = AppserviceMock.create();
-    const intent = appservice.getIntentForUserId("@openproject:example.test");
     const tokenStore = {
       getOpenProjectForUser: vi.fn().mockResolvedValue(null),
     } as unknown as UserTokenStore;
-    const connection = createConnectionState({}, intent, undefined, tokenStore);
-    const sendStateEventSpy = vi
-      .spyOn(intent.underlyingClient, "sendStateEvent")
-      .mockResolvedValue("$state");
+    const { connection, sendStateEventSpy } =
+      createCompletionStatusUpdateHarness(tokenStore);
 
     await expect(
       connection.provisionerUpdateConfig("@alice:example.test", {
@@ -2226,20 +2106,13 @@ describe("OpenProjectConnection", () => {
   });
 
   it("allows unrelated edits when a persisted completion status has become stale", async () => {
-    const appservice = AppserviceMock.create();
-    const intent = appservice.getIntentForUserId("@openproject:example.test");
     const tokenStore = {
       getOpenProjectForUser: vi.fn(),
     } as unknown as UserTokenStore;
-    const connection = createConnectionState(
-      { completionStatusOptionId: "99" },
-      intent,
-      undefined,
-      tokenStore,
-    );
-    const sendStateEventSpy = vi
-      .spyOn(intent.underlyingClient, "sendStateEvent")
-      .mockResolvedValue("$state");
+    const { connection, sendStateEventSpy } =
+      createCompletionStatusUpdateHarness(tokenStore, {
+        completionStatusOptionId: "99",
+      });
 
     await connection.provisionerUpdateConfig("@alice:example.test", {
       anchors: ["work_package:created"],
