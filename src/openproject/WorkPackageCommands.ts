@@ -17,7 +17,6 @@ import { parseAssignmentCommandArguments } from "./CommandParser";
 export interface OpenProjectWorkPackageCommandContext extends OpenProjectEligibilityConnection {
   readonly baseURL: URL;
   readonly tokenStore: UserTokenStore;
-  getCompletionStatusOptionId(): string | undefined;
   getWorkPackageIDFromReply(reply?: MatrixEvent<unknown>): number | undefined;
 }
 

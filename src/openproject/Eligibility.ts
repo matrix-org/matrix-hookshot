@@ -222,9 +222,6 @@ export class OpenProjectEligibilityService {
     connection: OpenProjectEligibilityConnection,
     workPackageId: number,
   ): Promise<OpenProjectMarkDoneResult> {
-    if (!Number.isSafeInteger(workPackageId) || workPackageId <= 0) {
-      return { status: "ineligible", reason: "invalid_work_package_id" };
-    }
     const contextResult = await this.getContext(
       matrixUserId,
       connection,
