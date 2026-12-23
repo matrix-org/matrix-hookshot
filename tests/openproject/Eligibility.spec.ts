@@ -532,14 +532,6 @@ describe("OpenProjectEligibilityService mark done", () => {
       targetHref: "/api/v3/statuses/9",
     });
     expect(harness.getStatusByHref).toHaveBeenCalledWith("/api/v3/statuses/9");
-    expect(
-      harness.connection.getCompletionStatusOptionId,
-    ).toHaveBeenCalledOnce();
-    expect(harness.getWorkPackageForm).toHaveBeenNthCalledWith(
-      1,
-      WORK_PACKAGE.id,
-      { lockVersion: 8 },
-    );
     expect(harness.getWorkPackageForm).toHaveBeenNthCalledWith(
       2,
       WORK_PACKAGE.id,

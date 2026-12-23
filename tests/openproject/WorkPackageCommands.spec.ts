@@ -162,12 +162,13 @@ describe("OpenProjectWorkPackageCommandService", () => {
   });
 
   describe("closeWorkPackage", () => {
-    it("uses evaluator target and revision for the status-only PATCH", async () => {
+    it("closes with the evaluator target and revision and adds the comment", async () => {
       const {
         service,
         context,
         evaluateMarkDone,
         updateWorkPackage,
+        addWorkPackageComment,
         getStatuses,
         getWorkPackage,
       } = createHarness();
@@ -176,6 +177,7 @@ describe("OpenProjectWorkPackageCommandService", () => {
         "@alice:example.org",
         undefined,
         String(WORK_PACKAGE.id),
+        "Resolved in the release",
       );
 
       expect(evaluateMarkDone).toHaveBeenCalledWith(
@@ -187,6 +189,10 @@ describe("OpenProjectWorkPackageCommandService", () => {
       expect(updateWorkPackage).toHaveBeenCalledWith(WORK_PACKAGE.id, 8, {
         _links: { status: { href: CLOSED_STATUS._links.self.href } },
       });
+      expect(addWorkPackageComment).toHaveBeenCalledWith(
+        WORK_PACKAGE.id,
+        "Resolved in the release",
+      );
       expect(getStatuses).not.toHaveBeenCalled();
       expect(getWorkPackage).not.toHaveBeenCalled();
     });
@@ -343,22 +349,6 @@ describe("OpenProjectWorkPackageCommandService", () => {
         expect(addWorkPackageComment).not.toHaveBeenCalled();
       },
     );
-
-    it("preserves multiword explicit-ID comments", async () => {
-      const { service, addWorkPackageComment } = createHarness();
-
-      await service.closeWorkPackage(
-        "@alice:example.org",
-        undefined,
-        String(WORK_PACKAGE.id),
-        "Resolved in the release",
-      );
-
-      expect(addWorkPackageComment).toHaveBeenCalledWith(
-        WORK_PACKAGE.id,
-        "Resolved in the release",
-      );
-    });
 
     it("adds the optional comment only after success and reports partial failure", async () => {
       const { service, updateWorkPackage, addWorkPackageComment } =

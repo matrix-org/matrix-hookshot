@@ -1996,9 +1996,25 @@ describe("OpenProjectConnection", () => {
     });
   });
 
-  it("validates a newly selected completion status with the editing user's account", async () => {
+  function createCompletionStatusUpdateHarness(
+    tokenStore: UserTokenStore,
+    state: Record<string, unknown> = {},
+  ) {
     const appservice = AppserviceMock.create();
     const intent = appservice.getIntentForUserId("@openproject:example.test");
+    const connection = createConnectionState(
+      state,
+      intent,
+      undefined,
+      tokenStore,
+    );
+    const sendStateEventSpy = vi
+      .spyOn(intent.underlyingClient, "sendStateEvent")
+      .mockResolvedValue("$state");
+    return { connection, sendStateEventSpy };
+  }
+
+  it("validates a newly selected completion status with the editing user's account", async () => {
     const client = {
       getStatuses: vi.fn().mockResolvedValue([
         {
@@ -2012,10 +2028,8 @@ describe("OpenProjectConnection", () => {
     const tokenStore = {
       getOpenProjectForUser: vi.fn().mockResolvedValue(client),
     } as unknown as UserTokenStore;
-    const connection = createConnectionState({}, intent, undefined, tokenStore);
-    const sendStateEventSpy = vi
-      .spyOn(intent.underlyingClient, "sendStateEvent")
-      .mockResolvedValue("$state");
+    const { connection, sendStateEventSpy } =
+      createCompletionStatusUpdateHarness(tokenStore);
 
     await connection.provisionerUpdateConfig("@alice:example.test", {
       completionStatusOptionId: "7",
@@ -2043,21 +2057,12 @@ describe("OpenProjectConnection", () => {
   ])(
     "rejects a new completion target when it is %s",
     async (_description, statuses) => {
-      const appservice = AppserviceMock.create();
-      const intent = appservice.getIntentForUserId("@openproject:example.test");
       const client = { getStatuses: vi.fn().mockResolvedValue(statuses) };
       const tokenStore = {
         getOpenProjectForUser: vi.fn().mockResolvedValue(client),
       } as unknown as UserTokenStore;
-      const connection = createConnectionState(
-        {},
-        intent,
-        undefined,
-        tokenStore,
-      );
-      const sendStateEventSpy = vi
-        .spyOn(intent.underlyingClient, "sendStateEvent")
-        .mockResolvedValue("$state");
+      const { connection, sendStateEventSpy } =
+        createCompletionStatusUpdateHarness(tokenStore);
 
       await expect(
         connection.provisionerUpdateConfig("@alice:example.test", {
@@ -2077,15 +2082,11 @@ describe("OpenProjectConnection", () => {
   );
 
   it("rejects setting a completion target when the editing user is disconnected", async () => {
-    const appservice = AppserviceMock.create();
-    const intent = appservice.getIntentForUserId("@openproject:example.test");
     const tokenStore = {
       getOpenProjectForUser: vi.fn().mockResolvedValue(null),
     } as unknown as UserTokenStore;
-    const connection = createConnectionState({}, intent, undefined, tokenStore);
-    const sendStateEventSpy = vi
-      .spyOn(intent.underlyingClient, "sendStateEvent")
-      .mockResolvedValue("$state");
+    const { connection, sendStateEventSpy } =
+      createCompletionStatusUpdateHarness(tokenStore);
 
     await expect(
       connection.provisionerUpdateConfig("@alice:example.test", {
@@ -2100,20 +2101,13 @@ describe("OpenProjectConnection", () => {
   });
 
   it("allows unrelated edits when a persisted completion status has become stale", async () => {
-    const appservice = AppserviceMock.create();
-    const intent = appservice.getIntentForUserId("@openproject:example.test");
     const tokenStore = {
       getOpenProjectForUser: vi.fn(),
     } as unknown as UserTokenStore;
-    const connection = createConnectionState(
-      { completionStatusOptionId: "99" },
-      intent,
-      undefined,
-      tokenStore,
-    );
-    const sendStateEventSpy = vi
-      .spyOn(intent.underlyingClient, "sendStateEvent")
-      .mockResolvedValue("$state");
+    const { connection, sendStateEventSpy } =
+      createCompletionStatusUpdateHarness(tokenStore, {
+        completionStatusOptionId: "99",
+      });
 
     await connection.provisionerUpdateConfig("@alice:example.test", {
       anchors: ["work_package:created"],

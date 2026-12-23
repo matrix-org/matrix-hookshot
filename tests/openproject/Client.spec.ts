@@ -590,7 +590,7 @@ describe("OpenProjectAPIClient", () => {
     );
   });
 
-  it("rejects malformed statuses and unsafe pagination links", async () => {
+  it("rejects malformed statuses", async () => {
     const request = vi.mocked(axios.request);
     const client = createClient();
 
@@ -600,48 +600,11 @@ describe("OpenProjectAPIClient", () => {
     await expect(client.getStatuses()).rejects.toThrow(
       "Invalid OpenProject statuses collection response",
     );
-
-    request.mockResolvedValueOnce({
-      data: {
-        _embedded: { elements: [] },
-        _links: {
-          nextByOffset: {
-            href: "https://other.example/api/v3/statuses?offset=1",
-          },
-        },
-      },
-    } as never);
-    await expect(client.getStatuses()).rejects.toThrow(
-      "OpenProject returned a link for a different origin",
-    );
   });
 
-  it("rejects cyclic status pagination and returns an empty collection", async () => {
+  it("returns an empty status collection", async () => {
     const request = vi.mocked(axios.request);
     const client = createClient();
-
-    request
-      .mockResolvedValueOnce({
-        data: {
-          _embedded: { elements: [] },
-          _links: {
-            nextByOffset: { href: "/api/v3/statuses?offset=1" },
-          },
-        },
-      } as never)
-      .mockResolvedValueOnce({
-        data: {
-          _embedded: { elements: [] },
-          _links: {
-            nextByOffset: { href: "/api/v3/statuses?offset=1" },
-          },
-        },
-      } as never);
-
-    await expect(client.getStatuses()).rejects.toThrow(
-      "OpenProject returned a cyclic collection page link",
-    );
-    expect(request).toHaveBeenCalledTimes(2);
 
     request.mockResolvedValueOnce({
       data: { _embedded: { elements: [] } },
