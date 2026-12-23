@@ -5,36 +5,24 @@ import { TimelineManager } from "../../src/openproject/TimelineManager";
 describe("OpenProject timeline connection cleanup", () => {
   it("waits for pending anchors and blocks new transitions until cleanup ends", async () => {
     const manager = new TimelineManager();
-    let signalAnchorStarted!: () => void;
-    let signalCleanupStarted!: () => void;
-    let finishAnchor!: () => void;
-    let finishCleanup!: () => void;
-    const anchorStarted = new Promise<void>((resolve) => {
-      signalAnchorStarted = resolve;
-    });
-    const cleanupStarted = new Promise<void>((resolve) => {
-      signalCleanupStarted = resolve;
-    });
-    const anchorFinished = new Promise<void>((resolve) => {
-      finishAnchor = resolve;
-    });
-    const cleanupFinished = new Promise<void>((resolve) => {
-      finishCleanup = resolve;
-    });
+    const anchorStarted = Promise.withResolvers<void>();
+    const cleanupStarted = Promise.withResolvers<void>();
+    const anchorFinished = Promise.withResolvers<void>();
+    const cleanupFinished = Promise.withResolvers<void>();
     const calls: string[] = [];
 
     const pendingAnchor = manager.runTransition("connection", 1, async () => {
       calls.push("anchor-started");
-      signalAnchorStarted();
-      await anchorFinished;
+      anchorStarted.resolve();
+      await anchorFinished.promise;
       calls.push("anchor-finished");
     });
     const pendingCleanup = manager.runConnectionTransition(
       "connection",
       async () => {
         calls.push("cleanup-started");
-        signalCleanupStarted();
-        await cleanupFinished;
+        cleanupStarted.resolve();
+        await cleanupFinished.promise;
         calls.push("cleanup-finished");
       },
     );
@@ -46,19 +34,19 @@ describe("OpenProject timeline connection cleanup", () => {
       },
     );
 
-    await anchorStarted;
+    await anchorStarted.promise;
     expect(calls).toEqual(["anchor-started"]);
 
-    finishAnchor();
+    anchorFinished.resolve();
     await pendingAnchor;
-    await cleanupStarted;
+    await cleanupStarted.promise;
     expect(calls).toEqual([
       "anchor-started",
       "anchor-finished",
       "cleanup-started",
     ]);
 
-    finishCleanup();
+    cleanupFinished.resolve();
     await Promise.all([pendingCleanup, pendingLaterAnchor]);
     expect(calls).toEqual([
       "anchor-started",
