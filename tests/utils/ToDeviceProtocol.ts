@@ -177,6 +177,9 @@ function isHookshotCapabilityAction(
   );
 }
 
+// IDs are at most 64 characters. They start with a lowercase letter and use
+// lowercase letters, digits, _ or -.
+// For example, "assign_self" is valid, but "Assign self" is not.
 function isCapabilityActionId(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -185,6 +188,8 @@ function isCapabilityActionId(value: unknown): value is string {
   );
 }
 
+// Text must fit the limit, contain non-whitespace, and have no control characters.
+// With a limit of 20, "Assign to me" is valid, but "  " and "Assign\nme" are not.
 function isBoundedText(value: unknown, maxLength: number): value is string {
   return (
     typeof value === "string" &&

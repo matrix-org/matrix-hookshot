@@ -611,7 +611,9 @@ describe("OpenProject", () => {
       };
       user.on("room.event", onRoomEvent);
 
-      const sendCapabilitiesProbe = async (
+      const sendToDeviceRequest = async (
+        eventType: string,
+        responseType: string,
         client: typeof user,
         deviceId: string,
         requestId: string,
@@ -619,68 +621,12 @@ describe("OpenProject", () => {
         const responsePromise = waitForToDevice(
           client,
           (message) =>
-            message.type === HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE &&
+            message.type === responseType &&
             message.sender === testEnv.botMxid &&
             (message.content as Record<string, unknown>).request_id ===
               requestId,
         );
-        await client.sendToDevices(HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE, {
-          [testEnv.botMxid]: {
-            "*": {
-              v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
-              request_id: requestId,
-              requesting_device_id: deviceId,
-              integration_id: "openproject",
-              room_id: roomId,
-              anchor_event_id: anchor.data.event_id,
-            },
-          },
-        });
-        return responsePromise;
-      };
-
-      const sendLoginStart = async (
-        client: typeof user,
-        deviceId: string,
-        requestId: string,
-      ) => {
-        const responsePromise = waitForToDevice(
-          client,
-          (message) =>
-            message.type === HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE &&
-            message.sender === testEnv.botMxid &&
-            (message.content as Record<string, unknown>).request_id ===
-              requestId,
-        );
-        await client.sendToDevices(HOOKSHOT_LOGIN_START_EVENT_TYPE, {
-          [testEnv.botMxid]: {
-            "*": {
-              v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
-              request_id: requestId,
-              requesting_device_id: deviceId,
-              integration_id: "openproject",
-              room_id: roomId,
-              anchor_event_id: anchor.data.event_id,
-            },
-          },
-        });
-        return responsePromise;
-      };
-
-      const sendLoginStatus = async (
-        client: typeof user,
-        deviceId: string,
-        requestId: string,
-      ) => {
-        const responsePromise = waitForToDevice(
-          client,
-          (message) =>
-            message.type === HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE &&
-            message.sender === testEnv.botMxid &&
-            (message.content as Record<string, unknown>).request_id ===
-              requestId,
-        );
-        await client.sendToDevices(HOOKSHOT_LOGIN_STATUS_EVENT_TYPE, {
+        await client.sendToDevices(eventType, {
           [testEnv.botMxid]: {
             "*": {
               v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
@@ -706,7 +652,9 @@ describe("OpenProject", () => {
       };
 
       try {
-        const disconnectedProbe = await sendCapabilitiesProbe(
+        const disconnectedProbe = await sendToDeviceRequest(
+          HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE,
+          HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-capabilities-before-login",
@@ -720,7 +668,9 @@ describe("OpenProject", () => {
           login: "available",
         });
 
-        const deniedProbe = await sendCapabilitiesProbe(
+        const deniedProbe = await sendToDeviceRequest(
+          HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE,
+          HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
           deniedUser,
           deniedDeviceId,
           "openproject-capabilities-denied",
@@ -732,7 +682,9 @@ describe("OpenProject", () => {
           result: "not_authorized",
         });
 
-        const deniedResponse = await sendLoginStart(
+        const deniedResponse = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_START_EVENT_TYPE,
+          HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
           deniedUser,
           deniedDeviceId,
           "openproject-login-denied",
@@ -742,7 +694,9 @@ describe("OpenProject", () => {
           integration_id: "openproject",
           result: "not_authorized",
         });
-        const deniedStatus = await sendLoginStatus(
+        const deniedStatus = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+          HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
           deniedUser,
           deniedDeviceId,
           "openproject-status-denied",
@@ -754,7 +708,9 @@ describe("OpenProject", () => {
           result: "unavailable",
         });
 
-        const firstStart = await sendLoginStart(
+        const firstStart = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_START_EVENT_TYPE,
+          HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-login-failure-flow",
@@ -774,7 +730,9 @@ describe("OpenProject", () => {
           firstState!,
         );
         expect(failedCallback.status).toBe(404);
-        const notConnected = await sendLoginStatus(
+        const notConnected = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+          HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-status-after-failure",
@@ -786,7 +744,9 @@ describe("OpenProject", () => {
           result: "not_connected",
         });
 
-        const secondStart = await sendLoginStart(
+        const secondStart = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_START_EVENT_TYPE,
+          HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-login-success-flow",
@@ -803,7 +763,9 @@ describe("OpenProject", () => {
         expect(await successfulCallback.text()).toContain(
           "Your account has been bridged",
         );
-        const connected = await sendLoginStatus(
+        const connected = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+          HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-status-after-success",
@@ -815,7 +777,9 @@ describe("OpenProject", () => {
           result: "connected",
         });
 
-        const alreadyConnected = await sendLoginStart(
+        const alreadyConnected = await sendToDeviceRequest(
+          HOOKSHOT_LOGIN_START_EVENT_TYPE,
+          HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
           user,
           userDeviceId,
           "openproject-login-already-connected",

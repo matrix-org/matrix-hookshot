@@ -52,19 +52,40 @@ const validLoginResponseBase = {
 };
 
 describe("Hookshot Step 0 to-device protocol", () => {
-  describe("login-start protocol", () => {
+  describe.each([
+    ["login-start", isHookshotLoginStartRequest],
+    ["connection-status", isHookshotLoginStatusRequest],
+  ] as const)("%s requests", (_name, isRequest) => {
     it.each(HOOKSHOT_INTEGRATION_IDS)(
-      "accepts a valid request for integration %s",
+      "accepts integration %s",
       (integrationId) => {
         expect(
-          isHookshotLoginStartRequest({
-            ...validLoginRequest,
-            integration_id: integrationId,
-          }),
+          isRequest({ ...validLoginRequest, integration_id: integrationId }),
         ).toBe(true);
       },
     );
 
+    it.each([
+      ["unsupported version", { v: 2 }],
+      ["wildcard device", { requesting_device_id: "*" }],
+      ["invalid room", { room_id: "room" }],
+      ["invalid anchor", { anchor_event_id: "anchor" }],
+      ["oversized anchor", { anchor_event_id: "x".repeat(256) }],
+      ["invalid integration", { integration_id: "OpenProject" }],
+      ["oversized request ID", { request_id: "r".repeat(256) }],
+      ["user ID", { user_id: "@alice:example.org" }],
+      ["access token", { access_token: "secret" }],
+      ["token", { token: "secret" }],
+      ["OAuth state", { oauth_state: "secret" }],
+      ["auth URL", { auth_url: "https://example.org" }],
+      ["work package ID", { work_package_id: 123 }],
+      ["unexpected field", { unexpected: true }],
+    ])("rejects %s", (_description, changes) => {
+      expect(isRequest({ ...validLoginRequest, ...changes })).toBe(false);
+    });
+  });
+
+  describe("login-start protocol", () => {
     it("accepts each exact response variant", () => {
       expect(
         isHookshotLoginStartResponse({
@@ -85,54 +106,6 @@ describe("Hookshot Step 0 to-device protocol", () => {
           }),
         ).toBe(true);
       }
-    });
-
-    it("rejects unsupported versions, malformed IDs, and wildcard devices", () => {
-      expect(isHookshotLoginStartRequest({ ...validLoginRequest, v: 2 })).toBe(
-        false,
-      );
-      expect(
-        isHookshotLoginStartRequest({
-          ...validLoginRequest,
-          requesting_device_id: "*",
-        }),
-      ).toBe(false);
-      expect(
-        isHookshotLoginStartRequest({ ...validLoginRequest, room_id: "room" }),
-      ).toBe(false);
-      expect(
-        isHookshotLoginStartRequest({
-          ...validLoginRequest,
-          anchor_event_id: "anchor",
-        }),
-      ).toBe(false);
-      expect(
-        isHookshotLoginStartRequest({
-          ...validLoginRequest,
-          integration_id: "OpenProject",
-        }),
-      ).toBe(false);
-    });
-
-    it("rejects unexpected or forbidden request fields and oversized values", () => {
-      for (const extra of [
-        { user_id: "@alice:example.org" },
-        { access_token: "secret" },
-        { token: "secret" },
-        { auth_url: "https://example.org" },
-        { work_package_id: 123 },
-        { unexpected: true },
-      ]) {
-        expect(
-          isHookshotLoginStartRequest({ ...validLoginRequest, ...extra }),
-        ).toBe(false);
-      }
-      expect(
-        isHookshotLoginStartRequest({
-          ...validLoginRequest,
-          request_id: "r".repeat(256),
-        }),
-      ).toBe(false);
     });
 
     it("requires a bounded absolute HTTP(S) URL only for ready", () => {
@@ -174,18 +147,6 @@ describe("Hookshot Step 0 to-device protocol", () => {
   });
 
   describe("connection-status protocol", () => {
-    it.each(HOOKSHOT_INTEGRATION_IDS)(
-      "accepts a valid request for integration %s",
-      (integrationId) => {
-        expect(
-          isHookshotLoginStatusRequest({
-            ...validLoginRequest,
-            integration_id: integrationId,
-          }),
-        ).toBe(true);
-      },
-    );
-
     it.each(["connected", "not_connected", "unavailable"])(
       "accepts the %s response",
       (result) => {
@@ -198,32 +159,7 @@ describe("Hookshot Step 0 to-device protocol", () => {
       },
     );
 
-    it("rejects unsupported versions and forbidden or extra fields", () => {
-      expect(isHookshotLoginStatusRequest({ ...validLoginRequest, v: 2 })).toBe(
-        false,
-      );
-      expect(
-        isHookshotLoginStatusRequest({
-          ...validLoginRequest,
-          requesting_device_id: "*",
-        }),
-      ).toBe(false);
-      for (const extra of [
-        { user_id: "@alice:example.org" },
-        { access_token: "secret" },
-        { oauth_state: "secret" },
-        { unexpected: true },
-      ]) {
-        expect(
-          isHookshotLoginStatusRequest({ ...validLoginRequest, ...extra }),
-        ).toBe(false);
-      }
-      expect(
-        isHookshotLoginStatusRequest({
-          ...validLoginRequest,
-          anchor_event_id: "x".repeat(256),
-        }),
-      ).toBe(false);
+    it("rejects extra fields in the response", () => {
       expect(
         isHookshotLoginStatusResponse({
           ...validLoginResponseBase,
