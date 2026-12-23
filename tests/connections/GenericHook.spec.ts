@@ -503,14 +503,10 @@ describe("GenericHookConnection", () => {
         {},
       );
     };
-    try {
-      // regression test covering https://github.com/matrix-org/matrix-hookshot/issues/625
-      await testSimpleWebhook(connection, mq, "data1");
-    } catch (ex) {
-      expect(ex.message).toContain(
-        `Could not ensure that ${senderUserId} is in ${ROOM_ID}`,
-      );
-    }
+    // regression test covering https://github.com/matrix-org/matrix-hookshot/issues/625
+    await expect(testSimpleWebhook(connection, mq, "data1")).rejects.toThrow(
+      `Could not ensure that ${senderUserId} is in ${ROOM_ID}`,
+    );
   });
 
   it("should fail to create a hook with an invalid expiry time", () => {
@@ -552,8 +548,8 @@ describe("GenericHookConnection", () => {
 
   it("should fail to create a hook with a too short expiry time", async () => {
     const as = AppserviceMock.create();
-    try {
-      await GenericHookConnection.provisionConnection(
+    await expect(
+      GenericHookConnection.provisionConnection(
         ROOM_ID,
         "@some:user",
         {
@@ -569,19 +565,14 @@ describe("GenericHookConnection", () => {
           messageClient: new MessageSenderClient(new LocalMQ()),
           storage: new MemoryStorageProvider(),
         } as unknown as ProvisionConnectionOpts,
-      );
-      throw new Error("Expected function to throw");
-    } catch (ex) {
-      expect(ex.message).toContain(
-        "Expiration date must at least be a hour in the future",
-      );
-    }
+      ),
+    ).rejects.toThrow("Expiration date must at least be a hour in the future");
   });
 
   it("should fail to create a hook with a too long expiry time", async () => {
     const as = AppserviceMock.create();
-    try {
-      await GenericHookConnection.provisionConnection(
+    await expect(
+      GenericHookConnection.provisionConnection(
         ROOM_ID,
         "@some:user",
         {
@@ -603,19 +594,16 @@ describe("GenericHookConnection", () => {
           messageClient: new MessageSenderClient(new LocalMQ()),
           storage: new MemoryStorageProvider(),
         } as unknown as ProvisionConnectionOpts,
-      );
-      throw new Error("Expected function to throw");
-    } catch (ex) {
-      expect(ex.message).toContain(
-        "Expiration date cannot exceed the configured max expiry time",
-      );
-    }
+      ),
+    ).rejects.toThrow(
+      "Expiration date cannot exceed the configured max expiry time",
+    );
   });
 
   it("should fail to create a hook without an expiry time when required by config", async () => {
     const as = AppserviceMock.create();
-    try {
-      await GenericHookConnection.provisionConnection(
+    await expect(
+      GenericHookConnection.provisionConnection(
         ROOM_ID,
         "@some:user",
         {
@@ -634,11 +622,8 @@ describe("GenericHookConnection", () => {
           messageClient: new MessageSenderClient(new LocalMQ()),
           storage: new MemoryStorageProvider(),
         } as unknown as ProvisionConnectionOpts,
-      );
-      throw new Error("Expected function to throw");
-    } catch (ex) {
-      expect(ex.message).toContain("Expiration date must be set");
-    }
+      ),
+    ).rejects.toThrow("Expiration date must be set");
   });
 
   it("should create a hook and handle a request within the expiry time", async () => {

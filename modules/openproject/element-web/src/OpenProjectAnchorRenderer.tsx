@@ -9,7 +9,7 @@ import { AnchorView } from "./components/workPackage/AnchorView";
 import type {
   OpenProjectAnchorContent,
   OpenProjectContent,
-} from "./models/OpenProjectMatrixEventContent";
+} from "@matrix-hookshot/common/openproject";
 import { AnchorMessageViewModel } from "./viewmodels/workPackage/AnchorMessageViewModel";
 
 interface OpenProjectAnchorRendererProps {
