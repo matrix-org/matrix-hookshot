@@ -1,4 +1,4 @@
-import type { OpenProjectWorkPackageContent } from "../../src/models/OpenProjectMatrixEventContent";
+import type { OpenProjectWorkPackageContent } from "@matrix-hookshot/common/openproject";
 
 export const WORK_PACKAGE: OpenProjectWorkPackageContent = {
   id: 50,

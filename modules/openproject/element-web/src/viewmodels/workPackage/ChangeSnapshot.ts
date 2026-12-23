@@ -1,4 +1,4 @@
-import type { OpenProjectWorkPackageChanges } from "../../models/OpenProjectMatrixEventContent";
+import type { OpenProjectWorkPackageChanges } from "@matrix-hookshot/common/openproject";
 import type { DescriptionSnapshot } from "./DescriptionSnapshot";
 import { createLabelSnapshot, type LabelSnapshot } from "./LabelSnapshot";
 import type { DetailsSnapshot } from "./DetailsSnapshot";
