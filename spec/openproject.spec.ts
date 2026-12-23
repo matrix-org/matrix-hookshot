@@ -541,7 +541,7 @@ describe("OpenProject", () => {
       );
 
       const anchorBody =
-        'Work package [50](http://mytestproject.com/projects/demo-project/work_packages/50): "test 133" — added to the timeline';
+        'Work package [50](http://mytestproject.com/projects/demo-project/work_packages/50): "test 133"';
       const anchorPromise = user.waitForRoomEvent<MessageEventContent>({
         eventType: "m.room.message",
         sender: testEnv.botMxid,
@@ -556,13 +556,10 @@ describe("OpenProject", () => {
       const anchor = await anchorPromise;
 
       const deniedJoin = deniedUser.waitForRoomJoin({
-        sender: testEnv.botMxid,
+        sender: await deniedUser.getUserId(),
         roomId,
       });
-      await user.inviteUser(
-        `@denied_user:${testEnv.homeserver.domain}`,
-        roomId,
-      );
+      await user.inviteUser(await deniedUser.getUserId(), roomId);
       await deniedJoin;
 
       const userDeviceId = (await user.getWhoAmI()).device_id;
