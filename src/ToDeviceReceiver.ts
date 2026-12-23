@@ -1,3 +1,4 @@
+import { isMatrixUserId } from "@matrix-hookshot/common/identifiers";
 import { Appservice, type IAppserviceToDeviceEvent } from "matrix-bot-sdk";
 import { Logger } from "matrix-appservice-bridge";
 import QuickLRU from "@alloc/quick-lru";
@@ -5,12 +6,23 @@ import QuickLRU from "@alloc/quick-lru";
 import {
   HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE,
   HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
+  HOOKSHOT_LOGIN_START_EVENT_TYPE,
+  HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
+  HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+  HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
   HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
   HookshotCapabilitiesProbeRequest,
   HookshotCapabilitiesProbeResponse,
   HookshotIntegrationId,
+  HookshotLoginStartRequest,
+  HookshotLoginStartResponse,
+  HookshotLoginStartResponseState,
+  HookshotLoginStatusRequest,
+  HookshotLoginStatusResponse,
+  HookshotLoginStatusResponseState,
   isHookshotCapabilitiesProbeRequest,
-  isMatrixUserId,
+  isHookshotLoginStartRequest,
+  isHookshotLoginStatusRequest,
 } from "./ToDeviceProtocol";
 
 const DEFAULT_DEDUPLICATION_TTL_MS = 5 * 60 * 1000;
@@ -24,7 +36,7 @@ export interface HookshotProbeContext {
 
 export type HookshotProbeResponseState = Pick<
   HookshotCapabilitiesProbeResponse,
-  "result" | "connection"
+  "result" | "connection" | "actions" | "login"
 >;
 
 export type HookshotProbeHandler = (
@@ -32,10 +44,27 @@ export type HookshotProbeHandler = (
   context: HookshotProbeContext,
 ) => Promise<HookshotProbeResponseState>;
 
+export type HookshotLoginStartHandler = (
+  request: HookshotLoginStartRequest,
+  context: HookshotProbeContext,
+) => Promise<HookshotLoginStartResponseState>;
+
+export type HookshotLoginStatusHandler = (
+  request: HookshotLoginStatusRequest,
+  context: HookshotProbeContext,
+) => Promise<HookshotLoginStatusResponseState>;
+
+/** A deployment-selected bot and the integration's to-device handlers. */
+export interface HookshotCapabilityEndpoint {
+  botUserId: string;
+  probeHandler: HookshotProbeHandler;
+  loginStartHandler?: HookshotLoginStartHandler;
+  loginStatusHandler?: HookshotLoginStatusHandler;
+}
+
 export interface HookshotToDeviceReceiverOptions {
   deduplicationTtlMs?: number;
   maxDeduplicationEntries?: number;
-  probeHandler?: HookshotProbeHandler;
 }
 
 /**
@@ -43,11 +72,10 @@ export interface HookshotToDeviceReceiverOptions {
  * SDK's dedicated appservice to-device event stream.
  *
  * This class deliberately does not perform room, anchor, authorization, or
- * integration-connection checks. Those belong to the integration dispatcher.
+ * integration-connection checks. Those belong to the registered handler.
  */
 export class HookshotToDeviceReceiver {
   private readonly deduplication: QuickLRU<string, void>;
-  private readonly probeHandler?: HookshotProbeHandler;
   private started = false;
 
   private readonly onToDeviceEvent = (
@@ -69,9 +97,9 @@ export class HookshotToDeviceReceiver {
 
   constructor(
     private readonly appservice: Appservice,
-    private readonly integrationBots: ReadonlyMap<
+    private readonly integrations: ReadonlyMap<
       HookshotIntegrationId,
-      string
+      HookshotCapabilityEndpoint
     >,
     options: HookshotToDeviceReceiverOptions = {},
   ) {
@@ -79,7 +107,6 @@ export class HookshotToDeviceReceiver {
       options.deduplicationTtlMs ?? DEFAULT_DEDUPLICATION_TTL_MS;
     const maxDeduplicationEntries =
       options.maxDeduplicationEntries ?? DEFAULT_MAX_DEDUPLICATION_ENTRIES;
-    this.probeHandler = options.probeHandler;
 
     if (deduplicationTtlMs <= 0) {
       throw new Error("deduplicationTtlMs must be positive");
@@ -125,7 +152,11 @@ export class HookshotToDeviceReceiver {
         String(event.to_user_id),
     );
 
-    if (event.type !== HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE) {
+    if (
+      event.type !== HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE &&
+      event.type !== HOOKSHOT_LOGIN_START_EVENT_TYPE &&
+      event.type !== HOOKSHOT_LOGIN_STATUS_EVENT_TYPE
+    ) {
       return;
     }
 
@@ -133,63 +164,178 @@ export class HookshotToDeviceReceiver {
       return;
     }
 
-    const request = event.content;
-    if (!isHookshotCapabilitiesProbeRequest(request)) {
-      return;
+    switch (event.type) {
+      case HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE: {
+        const request = event.content;
+        if (isHookshotCapabilitiesProbeRequest(request)) {
+          await this.handleProbeRequest(event, request);
+        }
+        return;
+      }
+      case HOOKSHOT_LOGIN_START_EVENT_TYPE: {
+        const request = event.content;
+        if (isHookshotLoginStartRequest(request)) {
+          await this.handleLoginStartRequest(event, request);
+        }
+        return;
+      }
+      case HOOKSHOT_LOGIN_STATUS_EVENT_TYPE: {
+        const request = event.content;
+        if (isHookshotLoginStatusRequest(request)) {
+          await this.handleLoginStatusRequest(event, request);
+        }
+      }
     }
+  }
 
-    const expectedBotUserId = this.integrationBots.get(request.integration_id);
-    if (!expectedBotUserId || expectedBotUserId !== event.to_user_id) {
-      return;
-    }
-
-    const deduplicationKey = `${event.sender}\u0000${request.integration_id}\u0000${request.request_id}`;
-    if (this.deduplication.has(deduplicationKey)) {
-      log.debug(
-        "Ignoring duplicate to-device probe request_id=" + request.request_id,
-      );
-      return;
-    }
-
-    this.deduplication.set(deduplicationKey);
-    log.debug(
-      "Accepted to-device probe integration=" +
-        request.integration_id +
-        " request_id=" +
-        request.request_id,
-    );
-
-    const responseState = this.probeHandler
-      ? await this.probeHandler(request, {
-          sender: event.sender,
-          recipientBotUserId: expectedBotUserId,
-        })
-      : { result: "unavailable" as const };
+  private async handleProbeRequest(
+    event: IAppserviceToDeviceEvent<unknown>,
+    request: HookshotCapabilitiesProbeRequest,
+  ): Promise<void> {
+    const integration = this.getAcceptedIntegration(event, request, "probe");
+    if (!integration) return;
+    const responseState = await integration.probeHandler(request, {
+      sender: event.sender,
+      recipientBotUserId: integration.botUserId,
+    });
     const response: HookshotCapabilitiesProbeResponse = {
       v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
       request_id: request.request_id,
       integration_id: request.integration_id,
       ...responseState,
     };
+    await this.sendResponse(
+      integration.botUserId,
+      event.sender,
+      request.requesting_device_id,
+      request.request_id,
+      HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
+      response,
+    );
+  }
 
-    await this.appservice
-      .getIntentForUserId(expectedBotUserId)
-      .underlyingClient.sendToDevices(
-        HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
-        {
-          [event.sender]: {
-            [request.requesting_device_id]: response,
-          },
-        },
-      );
+  private async handleLoginStartRequest(
+    event: IAppserviceToDeviceEvent<unknown>,
+    request: HookshotLoginStartRequest,
+  ): Promise<void> {
+    const integration = this.getAcceptedIntegration(
+      event,
+      request,
+      "login-start",
+    );
+    if (!integration) return;
+    const responseState = integration.loginStartHandler
+      ? await integration.loginStartHandler(request, {
+          sender: event.sender,
+          recipientBotUserId: integration.botUserId,
+        })
+      : { result: "unavailable" as const };
+    const response: HookshotLoginStartResponse = {
+      v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+      request_id: request.request_id,
+      integration_id: request.integration_id,
+      ...responseState,
+    };
+    await this.sendResponse(
+      integration.botUserId,
+      event.sender,
+      request.requesting_device_id,
+      request.request_id,
+      HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
+      response,
+    );
+  }
 
-    log.debug(
-      "Sent to-device response type=" +
-        HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE +
-        " to=" +
-        event.sender +
-        " request_id=" +
+  private async handleLoginStatusRequest(
+    event: IAppserviceToDeviceEvent<unknown>,
+    request: HookshotLoginStatusRequest,
+  ): Promise<void> {
+    const integration = this.getAcceptedIntegration(
+      event,
+      request,
+      "login-status",
+    );
+    if (!integration) return;
+    const responseState = integration.loginStatusHandler
+      ? await integration.loginStatusHandler(request, {
+          sender: event.sender,
+          recipientBotUserId: integration.botUserId,
+        })
+      : { result: "unavailable" as const };
+    const response: HookshotLoginStatusResponse = {
+      v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+      request_id: request.request_id,
+      integration_id: request.integration_id,
+      ...responseState,
+    };
+    await this.sendResponse(
+      integration.botUserId,
+      event.sender,
+      request.requesting_device_id,
+      request.request_id,
+      HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
+      response,
+    );
+  }
+
+  private getAcceptedIntegration(
+    event: IAppserviceToDeviceEvent<unknown>,
+    request: HookshotCapabilitiesProbeRequest,
+    requestKind: "probe" | "login-start" | "login-status",
+  ): HookshotCapabilityEndpoint | undefined {
+    const integration = this.integrations.get(request.integration_id);
+    if (
+      integration?.botUserId !== event.to_user_id ||
+      !this.acceptRequest(
+        event.sender,
+        request.integration_id,
         request.request_id,
+        requestKind,
+      )
+    ) {
+      return undefined;
+    }
+    return integration;
+  }
+
+  private acceptRequest(
+    sender: string,
+    integrationId: HookshotIntegrationId,
+    requestId: string,
+    requestKind: "probe" | "login-start" | "login-status",
+  ): boolean {
+    const deduplicationKey = `${sender}\u0000${integrationId}\u0000${requestId}`;
+    if (this.deduplication.has(deduplicationKey)) {
+      log.debug(
+        `Ignoring duplicate to-device ${requestKind} request_id=${requestId}`,
+      );
+      return false;
+    }
+
+    this.deduplication.set(deduplicationKey);
+    log.debug(
+      `Accepted to-device ${requestKind} integration=${integrationId} request_id=${requestId}`,
+    );
+    return true;
+  }
+
+  private async sendResponse(
+    botUserId: string,
+    sender: string,
+    deviceId: string,
+    requestId: string,
+    responseEventType: string,
+    response: unknown,
+  ): Promise<void> {
+    await this.appservice
+      .getIntentForUserId(botUserId)
+      .underlyingClient.sendToDevices(responseEventType, {
+        [sender]: {
+          [deviceId]: response,
+        },
+      });
+    log.debug(
+      `Sent to-device response type=${responseEventType} to=${sender} request_id=${requestId}`,
     );
   }
 }

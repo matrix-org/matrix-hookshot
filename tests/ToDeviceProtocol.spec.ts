@@ -1,13 +1,23 @@
+import { isMatrixUserId } from "@matrix-hookshot/common/identifiers";
 import { describe, expect, it } from "vitest";
 import {
+  isHookshotLoginStartRequest,
+  isHookshotLoginStatusRequest,
   isHookshotCapabilitiesProbeRequest,
-  isHookshotCapabilitiesProbeResponse,
   isVersionedHookshotAnchorEventContent,
   HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
   HOOKSHOT_INTEGRATION_IDS,
   type HookshotIntegrationId,
-  isMatrixUserId,
 } from "../src/ToDeviceProtocol";
+import {
+  isHookshotCapabilitiesProbeResponse,
+  isHookshotLoginStartResponse,
+  isHookshotLoginStatusResponse,
+} from "./utils/ToDeviceProtocol";
+import {
+  OPENPROJECT_ANCHOR_EVENT_KIND,
+  OPENPROJECT_EVENT_SCHEMA_VERSION,
+} from "@matrix-hookshot/common/openproject";
 
 const validRequest = {
   v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
@@ -26,7 +36,140 @@ const validResponse = {
   connection: "connected",
 };
 
+const validLoginRequest = {
+  v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+  request_id: "2d4e9b5e-09d2-4a9f-881b-8d924fc83c2d",
+  requesting_device_id: "ELEMENTDEVICE",
+  integration_id: "openproject",
+  room_id: "!room:example.org",
+  anchor_event_id: "$anchor",
+};
+
+const validLoginResponseBase = {
+  v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+  request_id: validLoginRequest.request_id,
+  integration_id: "openproject",
+};
+
 describe("Hookshot Step 0 to-device protocol", () => {
+  describe.each([
+    ["login-start", isHookshotLoginStartRequest],
+    ["connection-status", isHookshotLoginStatusRequest],
+  ] as const)("%s requests", (_name, isRequest) => {
+    it.each(HOOKSHOT_INTEGRATION_IDS)(
+      "accepts integration %s",
+      (integrationId) => {
+        expect(
+          isRequest({ ...validLoginRequest, integration_id: integrationId }),
+        ).toBe(true);
+      },
+    );
+
+    it.each([
+      ["unsupported version", { v: 2 }],
+      ["wildcard device", { requesting_device_id: "*" }],
+      ["invalid room", { room_id: "room" }],
+      ["invalid anchor", { anchor_event_id: "anchor" }],
+      ["oversized anchor", { anchor_event_id: "x".repeat(256) }],
+      ["invalid integration", { integration_id: "OpenProject" }],
+      ["oversized request ID", { request_id: "r".repeat(256) }],
+      ["user ID", { user_id: "@alice:example.org" }],
+      ["access token", { access_token: "secret" }],
+      ["token", { token: "secret" }],
+      ["OAuth state", { oauth_state: "secret" }],
+      ["auth URL", { auth_url: "https://example.org" }],
+      ["work package ID", { work_package_id: 123 }],
+      ["unexpected field", { unexpected: true }],
+    ])("rejects %s", (_description, changes) => {
+      expect(isRequest({ ...validLoginRequest, ...changes })).toBe(false);
+    });
+  });
+
+  describe("login-start protocol", () => {
+    it("accepts each exact response variant", () => {
+      expect(
+        isHookshotLoginStartResponse({
+          ...validLoginResponseBase,
+          result: "ready",
+          auth_url: "https://openproject.example.org/oauth/authorize?state=abc",
+        }),
+      ).toBe(true);
+      for (const result of [
+        "already_connected",
+        "not_authorized",
+        "unavailable",
+      ]) {
+        expect(
+          isHookshotLoginStartResponse({
+            ...validLoginResponseBase,
+            result,
+          }),
+        ).toBe(true);
+      }
+    });
+
+    it("requires a bounded absolute HTTP(S) URL only for ready", () => {
+      expect(
+        isHookshotLoginStartResponse({
+          ...validLoginResponseBase,
+          result: "ready",
+          auth_url: "not-a-url",
+        }),
+      ).toBe(false);
+      expect(
+        isHookshotLoginStartResponse({
+          ...validLoginResponseBase,
+          result: "ready",
+          auth_url: "javascript:alert(1)",
+        }),
+      ).toBe(false);
+      expect(
+        isHookshotLoginStartResponse({
+          ...validLoginResponseBase,
+          result: "ready",
+          auth_url: `https://example.org/${"a".repeat(2048)}`,
+        }),
+      ).toBe(false);
+      expect(
+        isHookshotLoginStartResponse({
+          ...validLoginResponseBase,
+          result: "unavailable",
+          auth_url: "https://example.org",
+        }),
+      ).toBe(false);
+      expect(
+        isHookshotLoginStartResponse({
+          ...validLoginResponseBase,
+          result: "ready",
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe("connection-status protocol", () => {
+    it.each(["connected", "not_connected", "unavailable"])(
+      "accepts the %s response",
+      (result) => {
+        expect(
+          isHookshotLoginStatusResponse({
+            ...validLoginResponseBase,
+            result,
+          }),
+        ).toBe(true);
+      },
+    );
+
+    it("rejects extra fields in the response", () => {
+      expect(
+        isHookshotLoginStatusResponse({
+          ...validLoginResponseBase,
+          result: "connected",
+          token: "secret",
+        }),
+      ).toBe(false);
+    });
+  });
+
   describe("Matrix user ID shape", () => {
     it.each(["@alice:example.org", "@Alice:example.org:8448", "@alice:[::1]"])(
       "accepts %s without escaping",
@@ -149,7 +292,50 @@ describe("Hookshot Step 0 to-device protocol", () => {
       expect(isHookshotCapabilitiesProbeResponse(validResponse)).toBe(true);
     });
 
-    it.each(["not_connected", "not_authorized", "unavailable"])(
+    it("accepts a version-1 response without actions for compatibility", () => {
+      expect(isHookshotCapabilitiesProbeResponse({ ...validResponse })).toBe(
+        true,
+      );
+    });
+
+    it("accepts bounded unique actions only on an ok response", () => {
+      expect(
+        isHookshotCapabilitiesProbeResponse({
+          ...validResponse,
+          actions: [
+            {
+              id: "assign_self",
+              label: "Assign to me",
+              command: "!openproject project assign 123",
+            },
+            {
+              id: "mark_done",
+              label: "Mark as done",
+              command: "!openproject project close 123",
+            },
+          ],
+        }),
+      ).toBe(true);
+      expect(
+        isHookshotCapabilitiesProbeResponse({
+          ...validResponse,
+          actions: [
+            { id: "assign_self", label: "Assign", command: "!op assign 1" },
+            { id: "assign_self", label: "Assign", command: "!op assign 2" },
+          ],
+        }),
+      ).toBe(false);
+      expect(
+        isHookshotCapabilitiesProbeResponse({
+          ...validResponse,
+          result: "unavailable",
+          connection: undefined,
+          actions: [],
+        }),
+      ).toBe(false);
+    });
+
+    it.each(["not_connected", "not_authorized", "not_active", "unavailable"])(
       "accepts a safe %s result",
       (result) => {
         expect(
@@ -162,6 +348,37 @@ describe("Hookshot Step 0 to-device protocol", () => {
         ).toBe(true);
       },
     );
+
+    it.each(["available", "not_authorized", "unavailable"])(
+      "accepts the %s login capability only on not_connected",
+      (login) => {
+        expect(
+          isHookshotCapabilitiesProbeResponse({
+            ...validResponse,
+            result: "not_connected",
+            connection: "not_connected",
+            login,
+          }),
+        ).toBe(true);
+        expect(
+          isHookshotCapabilitiesProbeResponse({
+            ...validResponse,
+            login,
+          }),
+        ).toBe(false);
+      },
+    );
+
+    it("rejects an unknown login capability value", () => {
+      expect(
+        isHookshotCapabilitiesProbeResponse({
+          ...validResponse,
+          result: "not_connected",
+          connection: "not_connected",
+          login: "login_now",
+        }),
+      ).toBe(false);
+    });
 
     it.each([
       ["credentials", { oauth_token: "secret" }],
@@ -189,32 +406,143 @@ describe("Hookshot Step 0 to-device protocol", () => {
         }),
       ).toBe(false);
     });
+
+    it("requires safe connection and action combinations", () => {
+      expect(
+        isHookshotCapabilitiesProbeResponse({
+          ...validResponse,
+          result: "not_connected",
+          connection: "connected",
+        }),
+      ).toBe(false);
+      expect(
+        isHookshotCapabilitiesProbeResponse({
+          ...validResponse,
+          result: "not_authorized",
+          connection: "connected",
+        }),
+      ).toBe(false);
+      expect(
+        isHookshotCapabilitiesProbeResponse({
+          ...validResponse,
+          actions: [{ id: "assign_self", label: "Assign", command: "x" }],
+        }),
+      ).toBe(true);
+      expect(
+        isHookshotCapabilitiesProbeResponse({
+          ...validResponse,
+          actions: [{ id: "a", label: "A", command: "bad\ncommand" }],
+        }),
+      ).toBe(false);
+    });
   });
 
   describe("anchor markers", () => {
+    it.each([
+      ["1.0.0", true],
+      ["1.9.3", true],
+      ["1.2.0+build.5", true],
+      [1, true],
+      [1.5, false],
+      [-1, false],
+      [Number.MAX_SAFE_INTEGER + 1, false],
+      ["2.0.0", false],
+      ["0.9.0", false],
+      ["1.2.0-rc.1", false],
+      ["1.02.0", false],
+      ["1.0", false],
+      [2, false],
+      [null, false],
+    ])("checks schema compatibility for %s", (version, compatible) => {
+      expect(
+        isVersionedHookshotAnchorEventContent(
+          {
+            "org.matrix.matrix-hookshot.openproject.schema_version": version,
+            "org.matrix.matrix-hookshot.openproject.event_kind":
+              OPENPROJECT_ANCHOR_EVENT_KIND,
+          },
+          "openproject",
+          "^1.0.0",
+          OPENPROJECT_ANCHOR_EVENT_KIND,
+        ),
+      ).toBe(compatible);
+    });
+
     it("accepts versioned anchors for declared integrations", () => {
       const integrationId = "openproject";
       const namespace = `org.matrix.matrix-hookshot.${integrationId}`;
       const anchor = {
-        [`${namespace}.schema_version`]: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
-        [`${namespace}.event_kind`]: "anchor",
+        [`${namespace}.schema_version`]: OPENPROJECT_EVENT_SCHEMA_VERSION,
+        [`${namespace}.event_kind`]: OPENPROJECT_ANCHOR_EVENT_KIND,
       };
 
-      expect(isVersionedHookshotAnchorEventContent(anchor, integrationId)).toBe(
-        true,
-      );
+      expect(
+        isVersionedHookshotAnchorEventContent(
+          anchor,
+          integrationId,
+          "^1.0.0",
+          OPENPROJECT_ANCHOR_EVENT_KIND,
+        ),
+      ).toBe(true);
     });
 
     it("does not accept an anchor marker for another integration", () => {
       const anchor = {
         "org.matrix.matrix-hookshot.github.schema_version":
-          HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
-        "org.matrix.matrix-hookshot.github.event_kind": "anchor",
+          OPENPROJECT_EVENT_SCHEMA_VERSION,
+        "org.matrix.matrix-hookshot.github.event_kind":
+          OPENPROJECT_ANCHOR_EVENT_KIND,
       };
 
-      expect(isVersionedHookshotAnchorEventContent(anchor, "openproject")).toBe(
-        false,
-      );
+      expect(
+        isVersionedHookshotAnchorEventContent(
+          anchor,
+          "openproject",
+          "^1.0.0",
+          OPENPROJECT_ANCHOR_EVENT_KIND,
+        ),
+      ).toBe(false);
+    });
+
+    it("supports an explicit union of schema major versions", () => {
+      for (const version of ["1.4.0", "2.1.0"]) {
+        expect(
+          isVersionedHookshotAnchorEventContent(
+            {
+              "org.matrix.matrix-hookshot.openproject.schema_version": version,
+              "org.matrix.matrix-hookshot.openproject.event_kind":
+                OPENPROJECT_ANCHOR_EVENT_KIND,
+            },
+            "openproject",
+            "^1.0.0 || ^2.0.0",
+            OPENPROJECT_ANCHOR_EVENT_KIND,
+          ),
+        ).toBe(true);
+      }
+    });
+
+    it("applies the entire semver range to a numeric version", () => {
+      const anchor = {
+        "org.matrix.matrix-hookshot.openproject.schema_version": 1,
+        "org.matrix.matrix-hookshot.openproject.event_kind":
+          OPENPROJECT_ANCHOR_EVENT_KIND,
+      };
+      expect(
+        isVersionedHookshotAnchorEventContent(
+          anchor,
+          "openproject",
+          "^1.1.0",
+          OPENPROJECT_ANCHOR_EVENT_KIND,
+        ),
+      ).toBe(false);
+      expect(
+        isVersionedHookshotAnchorEventContent(
+          anchor,
+          "openproject",
+          "^1.0.0 || ^2.0.0",
+          OPENPROJECT_ANCHOR_EVENT_KIND,
+        ),
+      ).toBe(true);
     });
 
     it.each([
@@ -222,8 +550,9 @@ describe("Hookshot Step 0 to-device protocol", () => {
       [
         "the wrong schema version",
         {
-          "org.matrix.matrix-hookshot.openproject.schema_version": 2,
-          "org.matrix.matrix-hookshot.openproject.event_kind": "anchor",
+          "org.matrix.matrix-hookshot.openproject.schema_version": "2.0.0",
+          "org.matrix.matrix-hookshot.openproject.event_kind":
+            OPENPROJECT_ANCHOR_EVENT_KIND,
         },
         "openproject",
       ],
@@ -231,7 +560,7 @@ describe("Hookshot Step 0 to-device protocol", () => {
         "the wrong event kind",
         {
           "org.matrix.matrix-hookshot.openproject.schema_version":
-            HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+            OPENPROJECT_EVENT_SCHEMA_VERSION,
           "org.matrix.matrix-hookshot.openproject.event_kind": "update",
         },
         "openproject",
@@ -242,6 +571,8 @@ describe("Hookshot Step 0 to-device protocol", () => {
         isVersionedHookshotAnchorEventContent(
           value,
           integrationId as HookshotIntegrationId,
+          "^1.0.0",
+          OPENPROJECT_ANCHOR_EVENT_KIND,
         ),
       ).toBe(false);
     });

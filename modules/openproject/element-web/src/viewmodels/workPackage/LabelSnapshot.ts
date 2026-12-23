@@ -1,4 +1,4 @@
-import type { OpenProjectStatus } from "../../models/OpenProjectMatrixEventContent";
+import type { OpenProjectStatus } from "@matrix-hookshot/common/openproject";
 
 export interface LabelSnapshot {
   readonly name: string;
