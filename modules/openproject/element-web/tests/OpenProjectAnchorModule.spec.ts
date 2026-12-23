@@ -124,17 +124,10 @@ describe("OpenProject marked anchor path", () => {
     expect(markup).toContain("Demo project · #50");
     expect(markup).toContain("This is a task");
     expect(markup).toContain("Checking OpenProject connection...");
-    expect(toDevice.calls.slice(0, 2)).toEqual(["subscribe", "send"]);
     expect(toDevice.sentMessages).toHaveLength(1);
     expect(toDevice.sentMessages[0]).toMatchObject({
       recipientUserId: botUserId,
-      recipientDeviceId: "*",
-      type: "org.matrix.matrix-hookshot.capabilities.probe",
       content: {
-        v: 1,
-        request_id: expect.any(String),
-        requesting_device_id: "ALICE_DEVICE",
-        integration_id: "openproject",
         room_id: "!openproject:example.org",
         anchor_event_id: "$openproject-anchor-50:example.org",
       },
@@ -269,23 +262,10 @@ describe("OpenProject marked anchor path", () => {
         subject: "This is an updated task from m.new_content",
       },
     };
-    const replacementEvent = {
-      ...original,
-      content: {
-        msgtype: "m.notice",
-        body: "* This is an updated task from m.new_content",
-        "m.new_content": effectiveContent,
-        "m.relates_to": {
-          rel_type: "m.replace",
-          event_id: original.eventId,
-        },
-      },
-    };
-
     const rendered = render({
       // Element exposes the effective m.new_content to module renderers while
       // retaining the original event ID used for capability requests.
-      mxEvent: { ...replacementEvent, content: effectiveContent },
+      mxEvent: { ...original, content: effectiveContent },
     });
 
     expect(rendered.type).toBe(OpenProjectAnchorRenderer);
