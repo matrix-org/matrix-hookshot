@@ -3,8 +3,15 @@ import type { Appservice, Intent } from "matrix-bot-sdk";
 import { describe, expect, it, vi } from "vitest";
 
 import { Bridge } from "../src/Bridge";
+import {
+  HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE,
+  HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
+  HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+} from "../src/ToDeviceProtocol";
 
 class FakeAppservice extends EventEmitter {
+  public readonly sendToDevices = vi.fn();
+  public readonly getEvent = vi.fn().mockRejectedValue({ statusCode: 404 });
   public readonly ensureToDeviceReady = vi.fn(
     async (userId: string) => `BOTSDK_DEVICE_${userId}`,
   );
@@ -13,6 +20,10 @@ class FakeAppservice extends EventEmitter {
     (userId: string): Intent =>
       ({
         ensureToDeviceReady: () => this.ensureToDeviceReady(userId),
+        underlyingClient: {
+          getEvent: this.getEvent,
+          sendToDevices: this.sendToDevices,
+        },
       }) as unknown as Intent,
   );
 }
@@ -23,7 +34,11 @@ function createBridge(
 ): Bridge {
   return Object.assign(Object.create(Bridge.prototype), {
     as: appservice as unknown as Appservice,
-    botUsersManager: { botUsers },
+    botUsersManager: {
+      botUsers,
+      getBotUserForService: (service: string) =>
+        botUsers.find((bot) => bot.services.includes(service)),
+    },
     // Readiness must be called regardless of whether encryption is configured.
     config: { encryption: { storagePath: "/unused-in-unit-test" } },
   }) as Bridge;
@@ -79,6 +94,71 @@ describe("to-device receiver startup", () => {
     expect(appservice.listenerCount("to-device")).toBe(0);
   });
 
+  it("routes OpenProject probes and ignores unsupported services", async () => {
+    const appservice = new FakeAppservice();
+    const bridge = createBridge(appservice, [
+      { userId: "@openproject:example.org", services: ["openproject"] },
+      { userId: "@webhooks:example.org", services: ["generic"] },
+    ]);
+    await bridge["startToDeviceReceiver"]();
+
+    for (const [integrationId, botUserId] of [
+      ["openproject", "@openproject:example.org"],
+      ["generic", "@webhooks:example.org"],
+    ]) {
+      await bridge["toDeviceReceiver"]!.handleToDeviceEvent({
+        type: HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE,
+        sender: "@alice:example.org",
+        to_user_id: botUserId,
+        content: {
+          v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+          request_id: integrationId,
+          requesting_device_id: "ALICE_DEVICE",
+          integration_id: integrationId,
+          room_id: "!room:example.org",
+          anchor_event_id: "$anchor",
+        },
+      });
+    }
+
+    expect(appservice.getEvent).toHaveBeenCalledOnce();
+    expect(appservice.sendToDevices).toHaveBeenCalledOnce();
+    expect(appservice.sendToDevices).toHaveBeenNthCalledWith(
+      1,
+      HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
+      {
+        "@alice:example.org": {
+          ALICE_DEVICE: {
+            v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+            request_id: "openproject",
+            integration_id: "openproject",
+            result: "not_authorized",
+          },
+        },
+      },
+    );
+  });
+  it("uses the manager-selected bot for an integration", async () => {
+    const appservice = new FakeAppservice();
+    const bridge = createBridge(appservice, [
+      { userId: "@first:example.org", services: ["openproject"] },
+      { userId: "@selected:example.org", services: ["openproject"] },
+    ]);
+    vi.spyOn(bridge["botUsersManager"], "getBotUserForService").mockReturnValue(
+      bridge["botUsersManager"].botUsers[1],
+    );
+
+    await bridge["startToDeviceReceiver"]();
+
+    expect(
+      bridge["toDeviceReceiver"]?.["integrations"].get("openproject")
+        ?.botUserId,
+    ).toBe("@selected:example.org");
+    expect(appservice.ensureToDeviceReady).toHaveBeenCalledExactlyOnceWith(
+      "@selected:example.org",
+    );
+  });
+
   it("selects only the supported integration and prefers the first bot", async () => {
     const appservice = new FakeAppservice();
     const bridge = createBridge(appservice, [
@@ -93,9 +173,13 @@ describe("to-device receiver startup", () => {
 
     await bridge["startToDeviceReceiver"]();
 
-    expect(bridge["toDeviceReceiver"]?.["integrationBots"]).toEqual(
-      new Map([["openproject", "@openproject:example.org"]]),
-    );
+    expect(
+      Array.from(bridge["toDeviceReceiver"]!["integrations"].keys()),
+    ).toEqual(["openproject"]);
+    expect(
+      bridge["toDeviceReceiver"]?.["integrations"].get("openproject")
+        ?.botUserId,
+    ).toBe("@openproject:example.org");
     expect(appservice.ensureToDeviceReady).toHaveBeenCalledOnce();
   });
 });

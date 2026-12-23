@@ -47,7 +47,6 @@ describe("real appservice to-device delivery", () => {
           aliases: [],
         },
         receive_ephemeral: true,
-        "io.element.msc4190": true,
       };
     const appservice = new Appservice({
       homeserverName: "example.org",
@@ -65,7 +64,15 @@ describe("real appservice to-device delivery", () => {
       .mockResolvedValue();
     const receiver = new HookshotToDeviceReceiver(
       appservice,
-      new Map([["openproject", botUserId]]),
+      new Map([
+        [
+          "openproject",
+          {
+            botUserId,
+            probeHandler: async () => ({ result: "unavailable" as const }),
+          },
+        ],
+      ]),
     );
     receiver.start();
 
