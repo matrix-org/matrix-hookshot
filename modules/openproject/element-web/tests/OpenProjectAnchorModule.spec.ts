@@ -679,7 +679,9 @@ describe("OpenProject marked anchor path", () => {
     expect(probe).toHaveBeenCalledOnce();
 
     expect(activeSnapshotId).not.toBe(originalSnapshotId);
-    rerender(withTooltipProvider(renderAnchor(activeContent, capabilityClient)));
+    rerender(
+      withTooltipProvider(renderAnchor(activeContent, capabilityClient)),
+    );
     expect(screen.getByText("Build the updated bridge")).toBeTruthy();
     expect(screen.getByText("Closed")).toBeTruthy();
     expect(
