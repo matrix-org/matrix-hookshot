@@ -106,12 +106,12 @@ export function OpenProjectAccountConnectionDialogView({
   onLinkClick,
   onRetry,
 }: OpenProjectAccountConnectionDialogViewProps) {
-  const hasFooterAction =
-    state.kind === "ready" ||
-    state.kind === "polling" ||
+  const canRetry =
     state.kind === "denied" ||
     state.kind === "unavailable" ||
     state.kind === "expired";
+  const hasFooterAction =
+    state.kind === "ready" || state.kind === "polling" || canRetry;
 
   return (
     <section className={styles.card}>
@@ -152,9 +152,7 @@ export function OpenProjectAccountConnectionDialogView({
           </Button>
         )}
 
-        {(state.kind === "denied" ||
-          state.kind === "unavailable" ||
-          state.kind === "expired") && (
+        {canRetry && (
           <Button size="md" kind="secondary" onClick={onRetry}>
             Try again
           </Button>
