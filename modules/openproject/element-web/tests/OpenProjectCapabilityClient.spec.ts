@@ -265,24 +265,14 @@ describe("OpenProjectCapabilityClient", () => {
   });
 
   it("accepts login capability only on not-connected probe responses", () => {
-    expect(
-      isOpenProjectProbeResponse({
-        ...createResponse("request-1", "not_connected"),
-        login: "available",
-      }),
-    ).toBe(true);
-    expect(
-      isOpenProjectProbeResponse({
-        ...createResponse("request-1", "not_connected"),
-        login: "not_authorized",
-      }),
-    ).toBe(true);
-    expect(
-      isOpenProjectProbeResponse({
-        ...createResponse("request-1", "not_connected"),
-        login: "unavailable",
-      }),
-    ).toBe(true);
+    for (const login of ["available", "not_authorized", "unavailable"]) {
+      expect(
+        isOpenProjectProbeResponse({
+          ...createResponse("request-1", "not_connected"),
+          login,
+        }),
+      ).toBe(true);
+    }
     expect(
       isOpenProjectProbeResponse(createResponse("request-1", "not_connected")),
     ).toBe(true);
@@ -363,24 +353,11 @@ describe("OpenProjectCapabilityClient", () => {
         extra: true,
       }),
     ).toBe(false);
-    expect(
-      isOpenProjectLoginStatusResponse({
-        ...responseBase,
-        result: "connected",
-      }),
-    ).toBe(true);
-    expect(
-      isOpenProjectLoginStatusResponse({
-        ...responseBase,
-        result: "not_connected",
-      }),
-    ).toBe(true);
-    expect(
-      isOpenProjectLoginStatusResponse({
-        ...responseBase,
-        result: "unavailable",
-      }),
-    ).toBe(true);
+    for (const result of ["connected", "not_connected", "unavailable"]) {
+      expect(
+        isOpenProjectLoginStatusResponse({ ...responseBase, result }),
+      ).toBe(true);
+    }
     expect(
       isOpenProjectLoginStatusResponse({ ...responseBase, result: "ready" }),
     ).toBe(false);
@@ -574,11 +551,15 @@ describe("OpenProjectCapabilityClient", () => {
       "subscribe",
       "send",
     ]);
-    expect(toDevice.sentMessages).toEqual([
-      {
+    expect(toDevice.sentMessages).toEqual(
+      [
+        HOOKSHOT_LOGIN_START_EVENT_TYPE,
+        HOOKSHOT_LOGIN_START_EVENT_TYPE,
+        HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+      ].map((type) => ({
         recipientUserId: botUserId,
         recipientDeviceId: "*",
-        type: HOOKSHOT_LOGIN_START_EVENT_TYPE,
+        type,
         content: {
           v: 1,
           request_id: expect.any(String),
@@ -587,34 +568,8 @@ describe("OpenProjectCapabilityClient", () => {
           room_id: "!room:example.org",
           anchor_event_id: "$anchor-without-server",
         },
-      },
-      {
-        recipientUserId: botUserId,
-        recipientDeviceId: "*",
-        type: HOOKSHOT_LOGIN_START_EVENT_TYPE,
-        content: {
-          v: 1,
-          request_id: expect.any(String),
-          requesting_device_id: "ALICE_DEVICE",
-          integration_id: "openproject",
-          room_id: "!room:example.org",
-          anchor_event_id: "$anchor-without-server",
-        },
-      },
-      {
-        recipientUserId: botUserId,
-        recipientDeviceId: "*",
-        type: HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
-        content: {
-          v: 1,
-          request_id: expect.any(String),
-          requesting_device_id: "ALICE_DEVICE",
-          integration_id: "openproject",
-          room_id: "!room:example.org",
-          anchor_event_id: "$anchor-without-server",
-        },
-      },
-    ]);
+      })),
+    );
     const requestIds = toDevice.sentMessages.map((message) =>
       String(message.content.request_id),
     );
@@ -1068,56 +1023,29 @@ describe("OpenProjectCapabilityClient", () => {
     expect(profile.listenerCount).toBe(0);
   });
 
-  it.each([
-    {
-      operation: "login-start",
-      session: "account",
-      identity: { userId: "@bob:example.org", deviceId: "BOB_DEVICE" },
-      invoke: (
-        client: OpenProjectCapabilityClient,
-        anchor: OpenProjectAnchor,
-      ) => client.loginStart(anchor),
-    },
-    {
-      operation: "login-start",
-      session: "device",
-      identity: {
-        userId: "@alice:example.org",
-        deviceId: "ALICE_SECOND_DEVICE",
+  it.each(
+    (["loginStart", "loginStatus"] as const).flatMap((operation) => [
+      {
+        operation,
+        session: "account",
+        identity: { userId: "@bob:example.org", deviceId: "BOB_DEVICE" },
       },
-      invoke: (
-        client: OpenProjectCapabilityClient,
-        anchor: OpenProjectAnchor,
-      ) => client.loginStart(anchor),
-    },
-    {
-      operation: "login-status",
-      session: "account",
-      identity: { userId: "@bob:example.org", deviceId: "BOB_DEVICE" },
-      invoke: (
-        client: OpenProjectCapabilityClient,
-        anchor: OpenProjectAnchor,
-      ) => client.loginStatus(anchor),
-    },
-    {
-      operation: "login-status",
-      session: "device",
-      identity: {
-        userId: "@alice:example.org",
-        deviceId: "ALICE_SECOND_DEVICE",
+      {
+        operation,
+        session: "device",
+        identity: {
+          userId: "@alice:example.org",
+          deviceId: "ALICE_SECOND_DEVICE",
+        },
       },
-      invoke: (
-        client: OpenProjectCapabilityClient,
-        anchor: OpenProjectAnchor,
-      ) => client.loginStatus(anchor),
-    },
-  ])(
+    ]),
+  )(
     "rejects $operation and cleans up after a $session change",
-    async ({ invoke, identity }) => {
+    async ({ operation, identity }) => {
       const toDevice = new MockToDeviceApi();
       const profile = new MockProfile();
       const client = new OpenProjectCapabilityClient(toDevice, profile);
-      const request = invoke(client, createAnchor());
+      const request = client[operation](createAnchor());
       const requestId = getRequestId(toDevice);
 
       profile.update(identity);

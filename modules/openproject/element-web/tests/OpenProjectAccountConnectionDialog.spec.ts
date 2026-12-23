@@ -101,6 +101,7 @@ describe("OpenProjectAccountConnectionDialogView", () => {
 
       expect(screen.getByRole("status").textContent).toContain(message);
       expect(screen.queryByRole("link")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
       expect(document.body.textContent).not.toContain(
         "state=storybook-example",
       );
@@ -115,46 +116,28 @@ describe("OpenProjectAccountConnectionDialogView", () => {
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   });
 
-  it("does not offer retry or a separate cancel button for a configuration error", () => {
-    renderState({ kind: "configuration_error" });
+  it.each([
+    { kind: "configuration_error" },
+    { kind: "connected" },
+    { kind: "session_changed" },
+    { kind: "cancelled" },
+  ] as const)("offers no actions for the $kind state", (state) => {
+    renderState(state);
 
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
-    expect(
-      screen
-        .getByRole("button", { name: "Link account" })
-        .getAttribute("aria-disabled"),
-    ).toBe("true");
-  });
-
-  it("does not offer actions after a successful connection", () => {
-    renderState({ kind: "connected" });
-
-    expect(screen.getByRole("status").textContent).toContain(
-      "Package access is checked separately",
-    );
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    if (state.kind === "connected") {
+      expect(screen.getByRole("status").textContent).toContain(
+        "Package access is checked separately",
+      );
+    }
     expect(
       screen
         .getByRole("button", { name: "Link account" })
         .getAttribute("aria-disabled"),
     ).toBe("true");
   });
-
-  it.each([{ kind: "session_changed" }, { kind: "cancelled" }] as const)(
-    "keeps a disabled link action for the $kind state",
-    (state) => {
-      renderState(state);
-
-      expect(
-        screen
-          .getByRole("button", { name: "Link account" })
-          .getAttribute("aria-disabled"),
-      ).toBe("true");
-    },
-  );
 
   it("opens through Element's dialog API with an accessible title", () => {
     const anchor: OpenProjectAnchor = {

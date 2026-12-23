@@ -95,6 +95,15 @@ function createClient() {
   };
 }
 
+function createModel(client: OpenProjectLoginClient, onComplete = vi.fn()) {
+  return new OpenProjectAccountConnectionViewModel(
+    client,
+    anchor,
+    baseUrl,
+    onComplete,
+  );
+}
+
 async function flushPromises(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();
@@ -112,12 +121,7 @@ describe("OpenProjectAccountConnectionViewModel", () => {
     const onComplete = vi.fn();
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     client.loginStart.mockResolvedValue(startResponse());
-    const model = new OpenProjectAccountConnectionViewModel(
-      client,
-      anchor,
-      baseUrl,
-      onComplete,
-    );
+    const model = createModel(client, onComplete);
 
     model.start();
     model.start();
@@ -158,12 +162,7 @@ describe("OpenProjectAccountConnectionViewModel", () => {
     async (result, kind) => {
       const { client } = createClient();
       client.loginStart.mockResolvedValue(startResponse(result));
-      const model = new OpenProjectAccountConnectionViewModel(
-        client,
-        anchor,
-        baseUrl,
-        vi.fn(),
-      );
+      const model = createModel(client);
 
       model.start();
       await flushPromises();
@@ -177,12 +176,7 @@ describe("OpenProjectAccountConnectionViewModel", () => {
     const { client, unsubscribe } = createClient();
     const onComplete = vi.fn();
     client.loginStart.mockResolvedValue(startResponse("already_connected"));
-    const model = new OpenProjectAccountConnectionViewModel(
-      client,
-      anchor,
-      baseUrl,
-      onComplete,
-    );
+    const model = createModel(client, onComplete);
 
     model.start();
     await flushPromises();
@@ -199,14 +193,10 @@ describe("OpenProjectAccountConnectionViewModel", () => {
     const { client } = createClient();
     client.loginStart.mockResolvedValue({
       ...startResponse(),
+      result: "ready",
       auth_url: "https://attacker.example.org/oauth/authorize?state=secret",
     });
-    const model = new OpenProjectAccountConnectionViewModel(
-      client,
-      anchor,
-      baseUrl,
-      vi.fn(),
-    );
+    const model = createModel(client);
 
     model.start();
     await flushPromises();
@@ -224,12 +214,7 @@ describe("OpenProjectAccountConnectionViewModel", () => {
     client.loginStatus
       .mockResolvedValueOnce(statusResponse("not_connected"))
       .mockResolvedValueOnce(statusResponse("connected"));
-    const model = new OpenProjectAccountConnectionViewModel(
-      client,
-      anchor,
-      baseUrl,
-      onComplete,
-    );
+    const model = createModel(client, onComplete);
     model.start();
     await flushPromises();
     model.beginAuthorizationCheck();
@@ -257,12 +242,7 @@ describe("OpenProjectAccountConnectionViewModel", () => {
     const pendingStatus = deferred<OpenProjectLoginStatusResponse>();
     client.loginStart.mockResolvedValue(startResponse());
     client.loginStatus.mockReturnValue(pendingStatus.promise);
-    const model = new OpenProjectAccountConnectionViewModel(
-      client,
-      anchor,
-      baseUrl,
-      vi.fn(),
-    );
+    const model = createModel(client);
     model.start();
     await flushPromises();
     model.beginAuthorizationCheck();
@@ -283,12 +263,7 @@ describe("OpenProjectAccountConnectionViewModel", () => {
     client.loginStart
       .mockRejectedValueOnce(new Error("temporary failure"))
       .mockResolvedValueOnce(startResponse());
-    const model = new OpenProjectAccountConnectionViewModel(
-      client,
-      anchor,
-      baseUrl,
-      vi.fn(),
-    );
+    const model = createModel(client);
 
     model.start();
     await flushPromises();
@@ -307,12 +282,7 @@ describe("OpenProjectAccountConnectionViewModel", () => {
       .mockResolvedValueOnce(startResponse())
       .mockResolvedValueOnce(startResponse());
     client.loginStatus.mockResolvedValue(statusResponse("unavailable"));
-    const model = new OpenProjectAccountConnectionViewModel(
-      client,
-      anchor,
-      baseUrl,
-      vi.fn(),
-    );
+    const model = createModel(client);
     model.start();
     await flushPromises();
     model.beginAuthorizationCheck();
@@ -329,12 +299,7 @@ describe("OpenProjectAccountConnectionViewModel", () => {
   it("clears the URL and polling when the account or device changes", async () => {
     const { client, changeSession, unsubscribe } = createClient();
     client.loginStart.mockResolvedValue(startResponse());
-    const model = new OpenProjectAccountConnectionViewModel(
-      client,
-      anchor,
-      baseUrl,
-      vi.fn(),
-    );
+    const model = createModel(client);
 
     model.start();
     await flushPromises();
@@ -354,12 +319,7 @@ describe("OpenProjectAccountConnectionViewModel", () => {
     const onComplete = vi.fn();
     client.loginStart.mockResolvedValue(startResponse());
     client.loginStatus.mockReturnValue(pendingStatus.promise);
-    const model = new OpenProjectAccountConnectionViewModel(
-      client,
-      anchor,
-      baseUrl,
-      onComplete,
-    );
+    const model = createModel(client, onComplete);
     model.start();
     await flushPromises();
     model.beginAuthorizationCheck();
@@ -379,12 +339,7 @@ describe("OpenProjectAccountConnectionViewModel", () => {
     const onComplete = vi.fn();
     client.loginStart.mockResolvedValue(startResponse());
     client.loginStatus.mockReturnValue(pendingStatus.promise);
-    const model = new OpenProjectAccountConnectionViewModel(
-      client,
-      anchor,
-      baseUrl,
-      onComplete,
-    );
+    const model = createModel(client, onComplete);
     model.start();
     await flushPromises();
     model.beginAuthorizationCheck();
