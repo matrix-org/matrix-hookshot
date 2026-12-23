@@ -9,9 +9,17 @@ import { describe, expect, it, vi } from "vitest";
 import {
   HOOKSHOT_CAPABILITIES_PROBE_EVENT_TYPE,
   HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
+  HOOKSHOT_LOGIN_START_EVENT_TYPE,
+  HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
+  HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+  HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
   HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+  type HookshotIntegrationId,
 } from "../src/ToDeviceProtocol";
-import { HookshotToDeviceReceiver } from "../src/ToDeviceReceiver";
+import {
+  HookshotCapabilityEndpoint,
+  HookshotToDeviceReceiver,
+} from "../src/ToDeviceReceiver";
 
 const sender = "@alice:example.org";
 const botUserId = "@hookshot:example.org";
@@ -23,6 +31,16 @@ const validRequest = {
   integration_id: "openproject",
   room_id: "!room:example.org",
   anchor_event_id: "$anchor",
+};
+
+const validLoginStartRequest = {
+  ...validRequest,
+  request_id: "login-start-123",
+};
+
+const validLoginStatusRequest = {
+  ...validRequest,
+  request_id: "login-status-123",
 };
 
 class FakeAppservice extends EventEmitter {
@@ -55,15 +73,241 @@ function makeEvent(
 function createReceiver(
   appservice: FakeAppservice,
   options: ConstructorParameters<typeof HookshotToDeviceReceiver>[2] = {},
+  integrations: ReadonlyMap<
+    HookshotIntegrationId,
+    HookshotCapabilityEndpoint
+  > = new Map([
+    [
+      "openproject",
+      {
+        botUserId,
+        probeHandler: vi.fn().mockResolvedValue({ result: "unavailable" }),
+      },
+    ],
+  ]),
 ): HookshotToDeviceReceiver {
   return new HookshotToDeviceReceiver(
     appservice as unknown as Appservice,
-    new Map([["openproject", botUserId]]),
+    integrations,
     options,
   );
 }
 
 describe("Hookshot to-device receiver", () => {
+  it("routes login-start by integration and targets the requesting device", async () => {
+    const appservice = new FakeAppservice();
+    const openProjectLoginStart = vi.fn().mockResolvedValue({
+      result: "ready",
+      auth_url: "https://openproject.example.org/oauth/authorize?state=private",
+    });
+    const receiver = createReceiver(
+      appservice,
+      {},
+      new Map([
+        [
+          "openproject",
+          {
+            botUserId,
+            probeHandler: vi.fn().mockResolvedValue({ result: "unavailable" }),
+            loginStartHandler: openProjectLoginStart,
+          },
+        ],
+      ]),
+    );
+
+    await receiver.handleToDeviceEvent(
+      makeEvent(validLoginStartRequest, {
+        type: HOOKSHOT_LOGIN_START_EVENT_TYPE,
+      }),
+    );
+    expect(openProjectLoginStart).toHaveBeenCalledWith(validLoginStartRequest, {
+      sender,
+      recipientBotUserId: botUserId,
+    });
+    expect(appservice.sendToDevices).toHaveBeenNthCalledWith(
+      1,
+      HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
+      {
+        [sender]: {
+          ELEMENTDEVICE: {
+            v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+            request_id: validLoginStartRequest.request_id,
+            integration_id: "openproject",
+            result: "ready",
+            auth_url:
+              "https://openproject.example.org/oauth/authorize?state=private",
+          },
+        },
+      },
+    );
+    expect(appservice.sendToDevices).toHaveBeenCalledOnce();
+  });
+
+  it("routes connection-status requests and returns only the correlated status", async () => {
+    const appservice = new FakeAppservice();
+    const loginStatusHandler = vi
+      .fn()
+      .mockResolvedValue({ result: "connected" });
+    const receiver = createReceiver(
+      appservice,
+      {},
+      new Map([
+        [
+          "openproject",
+          {
+            botUserId,
+            probeHandler: vi.fn().mockResolvedValue({ result: "unavailable" }),
+            loginStatusHandler,
+          },
+        ],
+      ]),
+    );
+
+    await receiver.handleToDeviceEvent(
+      makeEvent(validLoginStatusRequest, {
+        type: HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+      }),
+    );
+
+    expect(loginStatusHandler).toHaveBeenCalledOnce();
+    expect(appservice.sendToDevices).toHaveBeenCalledWith(
+      HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
+      {
+        [sender]: {
+          ELEMENTDEVICE: {
+            v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+            request_id: validLoginStatusRequest.request_id,
+            integration_id: "openproject",
+            result: "connected",
+          },
+        },
+      },
+    );
+  });
+
+  it("returns unavailable when an integration has no login handler", async () => {
+    const appservice = new FakeAppservice();
+    const receiver = createReceiver(appservice);
+
+    await receiver.handleToDeviceEvent(
+      makeEvent(validLoginStartRequest, {
+        type: HOOKSHOT_LOGIN_START_EVENT_TYPE,
+      }),
+    );
+    await receiver.handleToDeviceEvent(
+      makeEvent(validLoginStatusRequest, {
+        type: HOOKSHOT_LOGIN_STATUS_EVENT_TYPE,
+      }),
+    );
+
+    expect(appservice.sendToDevices).toHaveBeenNthCalledWith(
+      1,
+      HOOKSHOT_LOGIN_START_RESPONSE_EVENT_TYPE,
+      {
+        [sender]: {
+          ELEMENTDEVICE: {
+            v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+            request_id: validLoginStartRequest.request_id,
+            integration_id: "openproject",
+            result: "unavailable",
+          },
+        },
+      },
+    );
+    expect(appservice.sendToDevices).toHaveBeenNthCalledWith(
+      2,
+      HOOKSHOT_LOGIN_STATUS_RESPONSE_EVENT_TYPE,
+      {
+        [sender]: {
+          ELEMENTDEVICE: {
+            v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+            request_id: validLoginStatusRequest.request_id,
+            integration_id: "openproject",
+            result: "unavailable",
+          },
+        },
+      },
+    );
+  });
+
+  it("ignores login requests with invalid content, unknown integrations, or the wrong bot", async () => {
+    const appservice = new FakeAppservice();
+    const loginStartHandler = vi
+      .fn()
+      .mockResolvedValue({ result: "unavailable" });
+    const receiver = createReceiver(
+      appservice,
+      {},
+      new Map([
+        [
+          "openproject",
+          {
+            botUserId,
+            probeHandler: vi.fn().mockResolvedValue({ result: "unavailable" }),
+            loginStartHandler,
+          },
+        ],
+      ]),
+    );
+
+    await receiver.handleToDeviceEvent(
+      makeEvent(
+        { ...validLoginStartRequest, user_id: sender },
+        { type: HOOKSHOT_LOGIN_START_EVENT_TYPE },
+      ),
+    );
+    await receiver.handleToDeviceEvent(
+      makeEvent(
+        { ...validLoginStartRequest, integration_id: "github" },
+        { type: HOOKSHOT_LOGIN_START_EVENT_TYPE },
+      ),
+    );
+    await receiver.handleToDeviceEvent(
+      makeEvent(validLoginStartRequest, {
+        type: HOOKSHOT_LOGIN_START_EVENT_TYPE,
+        to_user_id: "@other:example.org",
+      }),
+    );
+
+    expect(loginStartHandler).not.toHaveBeenCalled();
+    expect(appservice.sendToDevices).not.toHaveBeenCalled();
+  });
+
+  it("does not send a response or retry a failed handler within the deduplication window", async () => {
+    const appservice = new FakeAppservice();
+    const loginStartHandler = vi.fn().mockRejectedValue(new Error("failure"));
+    const receiver = createReceiver(
+      appservice,
+      {},
+      new Map([
+        [
+          "openproject",
+          {
+            botUserId,
+            probeHandler: vi.fn().mockResolvedValue({ result: "unavailable" }),
+            loginStartHandler,
+          },
+        ],
+      ]),
+    );
+
+    await expect(
+      receiver.handleToDeviceEvent(
+        makeEvent(validLoginStartRequest, {
+          type: HOOKSHOT_LOGIN_START_EVENT_TYPE,
+        }),
+      ),
+    ).rejects.toThrow("failure");
+    await receiver.handleToDeviceEvent(
+      makeEvent(validLoginStartRequest, {
+        type: HOOKSHOT_LOGIN_START_EVENT_TYPE,
+      }),
+    );
+
+    expect(loginStartHandler).toHaveBeenCalledOnce();
+    expect(appservice.sendToDevices).not.toHaveBeenCalled();
+  });
+
   it("sends a targeted transport response for a valid probe", async () => {
     const appservice = new FakeAppservice();
     const receiver = createReceiver(appservice);
@@ -85,6 +329,79 @@ describe("Hookshot to-device receiver", () => {
         },
       },
     );
+  });
+
+  it("delivers capability actions to only the requesting device", async () => {
+    const appservice = new FakeAppservice();
+    const receiver = createReceiver(
+      appservice,
+      {},
+      new Map([
+        [
+          "openproject",
+          {
+            botUserId,
+            probeHandler: vi.fn().mockResolvedValue({
+              result: "ok",
+              connection: "connected",
+              actions: [
+                {
+                  id: "assign_self",
+                  label: "Assign to me",
+                  command: "!openproject project assign 17",
+                },
+              ],
+            }),
+          },
+        ],
+      ]),
+    );
+
+    await receiver.handleToDeviceEvent(makeEvent());
+
+    expect(appservice.sendToDevices).toHaveBeenCalledWith(
+      HOOKSHOT_CAPABILITIES_PROBE_RESPONSE_EVENT_TYPE,
+      {
+        [sender]: {
+          ELEMENTDEVICE: {
+            v: HOOKSHOT_TO_DEVICE_PROTOCOL_VERSION,
+            request_id: validRequest.request_id,
+            integration_id: validRequest.integration_id,
+            result: "ok",
+            connection: "connected",
+            actions: [
+              {
+                id: "assign_self",
+                label: "Assign to me",
+                command: "!openproject project assign 17",
+              },
+            ],
+          },
+        },
+      },
+    );
+  });
+
+  it("dispatches only to the selected bot", async () => {
+    const appservice = new FakeAppservice();
+    const handler = vi.fn().mockResolvedValue({ result: "ok" });
+    const receiver = createReceiver(
+      appservice,
+      {},
+      new Map([["openproject", { botUserId, probeHandler: handler }]]),
+    );
+
+    await receiver.handleToDeviceEvent(
+      makeEvent(validRequest, { to_user_id: "@other:example.org" }),
+    );
+    expect(handler).not.toHaveBeenCalled();
+    await receiver.handleToDeviceEvent(makeEvent());
+    expect(handler).toHaveBeenCalledOnce();
+    expect(handler).toHaveBeenCalledWith(validRequest, {
+      sender,
+      recipientBotUserId: botUserId,
+    });
+    expect(appservice.sendToDevices).toHaveBeenCalledOnce();
   });
 
   it("subscribes only to appservice to-device events and unsubscribes", async () => {

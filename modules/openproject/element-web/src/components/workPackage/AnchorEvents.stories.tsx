@@ -1,0 +1,107 @@
+import * as React from "react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { OPENPROJECT_ANCHOR_STATE_INACTIVE } from "@matrix-hookshot/common/openproject";
+import { AnchorView } from "./AnchorView";
+import {
+  completeWorkPackage,
+  minimalAnchorContent,
+  untrustedWorkPackage,
+} from "../../../storybook/fixtures";
+import type {
+  OpenProjectActiveAnchorContent,
+  OpenProjectContent,
+  OpenProjectInactiveAnchorContent,
+} from "@matrix-hookshot/common/openproject";
+import {
+  AnchorMessageViewModel,
+  type AnchorViewModel,
+} from "../../viewmodels/workPackage/AnchorMessageViewModel";
+
+const completeAnchorWorkPackage = {
+  ...completeWorkPackage,
+  date: null,
+  dueDate: "2026-10-15",
+  deadline: { date: "2026-10-15", label: "Due" as const },
+  status: { ...completeWorkPackage.status, isClosed: false },
+};
+
+const activeContent = {
+  ...minimalAnchorContent,
+  "org.matrix.matrix-hookshot.openproject.work_package":
+    completeAnchorWorkPackage,
+} satisfies OpenProjectActiveAnchorContent;
+
+const closedContent = {
+  ...activeContent,
+  "org.matrix.matrix-hookshot.openproject.work_package": {
+    ...completeAnchorWorkPackage,
+    status: {
+      ...completeAnchorWorkPackage.status,
+      name: "Done",
+      isClosed: true,
+    },
+  },
+} satisfies OpenProjectActiveAnchorContent;
+
+const inactiveContent = {
+  ...activeContent,
+  "org.matrix.matrix-hookshot.openproject.anchor_state":
+    OPENPROJECT_ANCHOR_STATE_INACTIVE,
+  "org.matrix.matrix-hookshot.openproject.work_package": {
+    ...completeAnchorWorkPackage,
+    status: { ...completeAnchorWorkPackage.status, isClosed: false },
+  },
+} satisfies OpenProjectInactiveAnchorContent;
+
+const untrustedContent = {
+  ...minimalAnchorContent,
+  "org.matrix.matrix-hookshot.openproject.work_package": {
+    ...untrustedWorkPackage,
+    date: null,
+    dueDate: null,
+    deadline: null,
+    status: { ...untrustedWorkPackage.status, isClosed: false },
+  },
+} satisfies OpenProjectActiveAnchorContent;
+
+function ActiveAnchorStory({ data }: { data: OpenProjectContent }) {
+  const snapshot = new AnchorMessageViewModel({ data }).getSnapshot();
+  if (!snapshot) {
+    return null;
+  }
+
+  const vm: AnchorViewModel = {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    retry: () => {},
+    prepareAction: () => {},
+    connectAccount: () => {},
+  };
+
+  return <AnchorView vm={vm} />;
+}
+
+const meta = {
+  title: "OpenProject/Work package/Anchor events",
+  component: AnchorView,
+  tags: ["autodocs"],
+} satisfies Meta<typeof AnchorView>;
+
+export default meta;
+type Story = StoryObj;
+
+export const Active: Story = {
+  render: () => <ActiveAnchorStory data={activeContent} />,
+};
+
+export const Closed: Story = {
+  render: () => <ActiveAnchorStory data={closedContent} />,
+};
+
+export const Inactive: Story = {
+  render: () => <ActiveAnchorStory data={inactiveContent} />,
+};
+
+export const UntrustedInput: Story = {
+  render: () => <ActiveAnchorStory data={untrustedContent} />,
+};
