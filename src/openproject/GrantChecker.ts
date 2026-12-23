@@ -1,4 +1,4 @@
-import { Appservice } from "matrix-bot-sdk";
+import { Appservice, Intent } from "matrix-bot-sdk";
 import { OpenProjectConnection } from "../Connections/OpenProjectConnection";
 import { GrantChecker } from "../grants/GrantCheck";
 import { UserTokenStore } from "../tokens/UserTokenStore";
@@ -10,9 +10,11 @@ interface OpenProjectGrantConnectionId {
 export class OpenProjectGrantChecker extends GrantChecker<OpenProjectGrantConnectionId> {
   constructor(
     private readonly as: Appservice,
+    intent: Intent,
     private readonly tokenStore: UserTokenStore,
+    private readonly baseUrl: URL,
   ) {
-    super(as.botIntent, "openproject");
+    super(intent, "openproject");
   }
 
   protected async checkFallback(
@@ -33,6 +35,7 @@ export class OpenProjectGrantChecker extends GrantChecker<OpenProjectGrantConnec
         this.tokenStore,
         sender,
         connectionId.url,
+        this.baseUrl,
       );
       return true;
     } catch {

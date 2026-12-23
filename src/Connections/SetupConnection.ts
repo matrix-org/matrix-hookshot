@@ -874,28 +874,20 @@ export class SetupConnection extends CommandConnection {
   }
 
   private getOpenProjectSafeUrl(urlStr: string): string {
-    // http://localhost:8080/projects/1/
-    // This config is already validated.
-    if (!this.config.openProject?.baseURL.origin) {
+    if (!this.config.openProject?.baseURL) {
       throw Error("No BaseURL for OpenProject");
     }
-    const expectedOrigin = this.config.openProject.baseURL.origin;
-    const url = new URL(urlStr);
-    const urlParts = /\/projects\/(\d+)\/?/.exec(url.pathname);
-    const projectId = urlParts?.[1];
-    if (!projectId) {
+    try {
+      return OpenProjectConnection.parseOpenProjectUrl(
+        urlStr,
+        this.config.openProject.baseURL,
+      ).canonicalUrl;
+    } catch {
       throw new CommandError(
         "Invalid OpenProject",
-        "The project url you entered was not valid. It should be in the format of `https://op-instance/projects/PROJECTID/...`",
+        `Enter a project URL such as ${this.config.openProject.baseURL.href}projects/123.`,
       );
     }
-    if (url.origin !== expectedOrigin) {
-      throw new CommandError(
-        "Invalid OpenProject",
-        `The project url you entered was not valid. It should be part of ${expectedOrigin}`,
-      );
-    }
-    return `http://${url.host}/projects/${projectId}`;
   }
 
   @botCommand("openproject add", {
@@ -912,17 +904,35 @@ export class SetupConnection extends CommandConnection {
       );
     }
     const safeUrl = this.getOpenProjectSafeUrl(url);
+    const integrationBot = this.provisionOpts.getBotUserForService?.(
+      OpenProjectConnection.ServiceCategory,
+    );
+    if (!integrationBot) {
+      throw new CommandError(
+        "No OpenProject bot is configured",
+        "No bot is configured to handle OpenProject connections.",
+      );
+    }
+    if (
+      !this.provisionOpts.isBotUserInRoom?.(this.roomId, integrationBot.userId)
+    ) {
+      throw new CommandError(
+        "Selected OpenProject bot is not joined to the room",
+        `Invite ${integrationBot.userId} to this room and try again.`,
+      );
+    }
 
     await this.checkUserPermissions(
       userId,
       OpenProjectConnection.ServiceCategory,
-      HoundConnection.CanonicalEventType,
+      OpenProjectConnection.CanonicalEventType,
+      integrationBot.intent,
     );
     const { connection } = await OpenProjectConnection.provisionConnection(
       this.roomId,
       userId,
       { url: safeUrl },
-      this.provisionOptsFor(OpenProjectConnection.ServiceCategory),
+      { ...this.provisionOpts, intent: integrationBot.intent },
     );
     this.pushConnections(connection);
     return this.client.sendHtmlNotice(
@@ -945,7 +955,7 @@ export class SetupConnection extends CommandConnection {
       this.intent,
     );
 
-    const safeUrl = await this.getJiraProjectSafeUrl(urlStr);
+    const safeUrl = this.getOpenProjectSafeUrl(urlStr);
 
     let event;
     try {

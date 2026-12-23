@@ -116,6 +116,9 @@ import { IJsonType } from "matrix-bot-sdk/lib/helpers/Types";
 import { GitLabInstance } from "./config/sections";
 import { HookshotToDeviceReceiver } from "./ToDeviceReceiver";
 import { elementWebModuleRouter } from "./modules/ElementWebModuleApi";
+import { createAuthenticatedProbeHandler } from "./AuthenticatedProbeHandler";
+import { assertUserPermissionsInRoom } from "./widgets/Api";
+import { TimelineManager } from "./openproject/TimelineManager";
 
 const log = new Logger("Bridge");
 
@@ -131,6 +134,7 @@ export class Bridge {
   private houndReader?: HoundReader;
   private toDeviceReceiver?: HookshotToDeviceReceiver;
   private replyProcessor = new RichRepliesPreprocessor(true);
+  private readonly timelineManager = new TimelineManager();
 
   private ready = false;
 
@@ -218,6 +222,7 @@ export class Bridge {
       this.messageClient,
       this.storage,
       this.botUsersManager,
+      this.timelineManager,
       this.github,
     ));
 
@@ -1378,8 +1383,6 @@ export class Bridge {
 
     let replyEvent: RoomEvent<IJsonType> | undefined;
     if (event.content["m.relates_to"]?.["m.in_reply_to"]) {
-      const parentEventId =
-        event.content["m.relates_to"]?.["m.in_reply_to"]?.event_id;
       if (event.content.formatted_body?.includes("<mx-reply>")) {
         // This is a legacy fallback reply:
         try {
@@ -1395,16 +1398,6 @@ export class Bridge {
             ex,
           );
         }
-      } else if (parentEventId) {
-        try {
-          // This is a new style reply.
-          await this.as.botClient.getEvent(roomId, parentEventId);
-        } catch (ex) {
-          log.warn(
-            `Could not lookup event ${parentEventId} referenced in ${event.event_id}`,
-            ex,
-          );
-        }
       }
     }
 
@@ -1414,9 +1407,12 @@ export class Bridge {
 
     if (!adminRoom) {
       let handled = false;
-      for (const connection of this.connectionManager.getAllConnectionsForRoom(
+      const handlers = await this.connectionManager.getMessageHandlersForRoom(
         roomId,
-      )) {
+        event,
+        replyEvent?.raw,
+      );
+      for (const { connection, handle } of handlers) {
         const scope = new Sentry.Scope();
         scope.setTransactionName("onRoomMessage");
         scope.setTags({
@@ -1429,13 +1425,7 @@ export class Bridge {
           id: connection.connectionId,
         });
         try {
-          if (connection.onMessageEvent) {
-            handled = await connection.onMessageEvent(
-              event,
-              checkPermission,
-              replyEvent?.raw,
-            );
-          }
+          handled = await handle(checkPermission);
         } catch (ex) {
           log.warn(
             `Connection ${connection.toString()} failed to handle message:`,
@@ -1482,6 +1472,13 @@ export class Bridge {
                   this.connectionManager.getAllConnectionsOfType.bind(
                     this.connectionManager,
                   ),
+                getBotUserForService:
+                  this.botUsersManager.getBotUserForService.bind(
+                    this.botUsersManager,
+                  ),
+                isBotUserInRoom: this.botUsersManager.isBotUserInRoom.bind(
+                  this.botUsersManager,
+                ),
               },
               this.getOrCreateAdminRoom.bind(this),
               this.connectionManager.push.bind(this.connectionManager),
@@ -2196,11 +2193,14 @@ export class Bridge {
    */
   private async startToDeviceReceiver() {
     const integrationBots = new Map<HookshotIntegrationId, string>();
-    for (const botUser of this.botUsersManager.botUsers) {
-      for (const service of botUser.services) {
-        if (isHookshotIntegrationId(service) && !integrationBots.has(service)) {
-          integrationBots.set(service, botUser.userId);
-        }
+    const services = new Set(
+      this.botUsersManager.botUsers.flatMap((botUser) => botUser.services),
+    );
+    for (const service of services) {
+      if (!isHookshotIntegrationId(service)) continue;
+      const botUser = this.botUsersManager.getBotUserForService(service);
+      if (botUser) {
+        integrationBots.set(service, botUser.userId);
       }
     }
     for (const botUserId of new Set(integrationBots.values())) {
@@ -2222,6 +2222,38 @@ export class Bridge {
     this.toDeviceReceiver = new HookshotToDeviceReceiver(
       this.as,
       integrationBots,
+      {
+        probeHandler: createAuthenticatedProbeHandler({
+          getAnchorEvent: (roomId, eventId, recipientBotUserId) =>
+            this.as
+              .getIntentForUserId(recipientBotUserId)
+              .underlyingClient.getEvent(roomId, eventId),
+          assertRoomReadAccess: async (userId, roomId, recipientBotUserId) => {
+            await assertUserPermissionsInRoom(
+              userId,
+              roomId,
+              "read",
+              this.as.getIntentForUserId(recipientBotUserId),
+            );
+          },
+          getOpenProjectForUser: (userId) =>
+            this.tokenStore.getOpenProjectForUser(userId),
+          getOpenProjectConnections: (projectId) => {
+            if (!this.connectionManager) {
+              throw new Error("Connection manager is not ready");
+            }
+            return this.connectionManager
+              .getConnectionsForOpenProject(projectId)
+              .map((connection) => ({
+                connectionId: connection.connectionId,
+                roomId: connection.roomId,
+                botUserId: connection.botUserId,
+              }));
+          },
+          getOpenProjectAnchorState: (connectionId, workPackageId) =>
+            this.storage.getOpenProjectAnchorState(connectionId, workPackageId),
+        }),
+      },
     );
     this.toDeviceReceiver.start();
   }

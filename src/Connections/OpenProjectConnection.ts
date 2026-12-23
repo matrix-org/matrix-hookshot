@@ -3,21 +3,29 @@ import {
   IConnection,
   IConnectionState,
   InstantiateConnectionOpts,
+  PermissionCheckFn,
   ProvisionConnectionOpts,
+  RoomMessageRouter,
 } from "./IConnection";
 import {
   Appservice,
   Intent,
   MatrixEvent,
-  MessageEventContent,
+  RoomEvent,
   StateEvent,
-  UserID,
 } from "matrix-bot-sdk";
 import { Logger } from "matrix-appservice-bridge";
-import { botCommand, BotCommands, compileBotCommands } from "../BotCommands";
+import { CommandError } from "../Errors";
 import {
-  MatrixEvent as HookshotMatrixEvent,
+  botCommand,
+  BotCommands,
+  compileBotCommands,
+  HelpFunction,
+} from "../BotCommands";
+import {
   MatrixMessageContent,
+  type MatrixEvent as CommandMatrixEvent,
+  type MatrixEvent as HookshotMatrixEvent,
 } from "../MatrixEvent";
 import { CommandConnection } from "./CommandConnection";
 import { UserTokenStore } from "../tokens/UserTokenStore";
@@ -25,18 +33,29 @@ import { ApiError, ErrCode } from "../api";
 import { OpenProjectWebhookPayloadWorkPackage } from "../openproject/Types";
 import { BridgeOpenProjectConfig } from "../config/sections/OpenProject";
 import { BridgeConfigMessaging } from "../config/sections";
-import {
-  formatWorkPackageDiff,
-  formatWorkPackageForMatrix,
-  OpenProjectWorkPackageMatrixEvent,
-} from "../openproject/Format";
 import { IBridgeStorageProvider } from "../stores/StorageProvider";
-import { workPackageToCacheState } from "../openproject/State";
+import { TimelineManager } from "../openproject/TimelineManager";
 import { OpenProjectGrantChecker } from "../openproject/GrantChecker";
+import { OpenProjectEligibilityService } from "../openproject/Eligibility";
 import { GetConnectionsResponseItem } from "../widgets/Api";
-import { CommandError, NotLoggedInError } from "../Errors";
 import { removeConnectionState } from "./BaseConnection";
 import { ConnectionType } from "./type";
+import type { IJsonType } from "matrix-bot-sdk/lib/helpers/Types";
+import { OpenProjectTimelineCommandService } from "../openproject/TimelineCommands";
+import { OpenProjectWorkPackageCommandService } from "../openproject/WorkPackageCommands";
+import { OpenProjectWebhookHandler } from "../openproject/WebhookHandler";
+import {
+  getProjectIdFromReplyContent,
+  getWorkPackageIdFromReply,
+  normalizeAssignmentMention,
+} from "../openproject/CommandParser";
+import {
+  resolveOpenProjectCommand,
+  type OpenProjectCommandRoute,
+} from "../openproject/CommandRouting";
+
+// Example: "!op   project" matches the three spaces between the words.
+const COMMAND_PREFIX_WORD_SEPARATOR_REGEX = /\s+/;
 
 export type OpenProjectEventsNames =
   | "work_package:created"
@@ -68,6 +87,8 @@ export interface OpenProjectConnectionState extends IConnectionState {
    */
   url: string;
   events: OpenProjectEventsNames[];
+  anchors: OpenProjectEventsNames[];
+  completionStatusOptionId?: string;
 }
 
 export type OpenProjectResponseItem =
@@ -93,23 +114,37 @@ function validateOpenProjectConnectionState(
   state: unknown,
   baseUrl: URL,
 ): OpenProjectConnectionState {
-  const { url, commandPrefix, priority, showUrlPreviews } =
-    state as Partial<OpenProjectConnectionState>;
+  const {
+    url,
+    commandPrefix,
+    priority,
+    showUrlPreviews,
+    completionStatusOptionId,
+  } = state as Partial<OpenProjectConnectionState>;
   if (url === undefined || typeof url !== "string") {
     throw new ApiError("Expected 'url' to be a string", ErrCode.BadValue);
   }
   if (!URL.canParse(url)) {
     throw new ApiError("Expected 'url' to be a URL", ErrCode.BadValue);
   }
-  const parsedUrl = new URL(url);
-  if (parsedUrl.origin !== baseUrl.origin) {
+  try {
+    OpenProjectConnection.parseOpenProjectUrl(url, baseUrl);
+  } catch {
     throw new ApiError(
-      `Expected 'url' to match the origin '${baseUrl.origin}'`,
+      `Expected 'url' to be a valid project URL under '${baseUrl.href}'`,
       ErrCode.BadValue,
     );
   }
-  // Validate the URL
-  OpenProjectConnection.projectIdFromUrl(parsedUrl);
+  if (
+    completionStatusOptionId !== undefined &&
+    (typeof completionStatusOptionId !== "string" ||
+      completionStatusOptionId.length === 0)
+  ) {
+    throw new ApiError(
+      "Expected 'completionStatusOptionId' to be a non-empty string",
+      ErrCode.BadValue,
+    );
+  }
   if (commandPrefix) {
     if (typeof commandPrefix !== "string") {
       throw new ApiError(
@@ -124,6 +159,21 @@ function validateOpenProjectConnectionState(
         ErrCode.BadValue,
       );
     }
+    const [, firstCommandWord] = commandPrefix
+      .trim()
+      .split(COMMAND_PREFIX_WORD_SEPARATOR_REGEX);
+    if (
+      firstCommandWord &&
+      Object.keys(OpenProjectConnection.botCommands).some(
+        (command) =>
+          command.split(" ", 1)[0] === firstCommandWord.toLowerCase(),
+      )
+    ) {
+      throw new ApiError(
+        `Command prefix '${commandPrefix}' is ambiguous with a reply command`,
+        ErrCode.BadValue,
+      );
+    }
   }
   if (showUrlPreviews !== undefined && typeof showUrlPreviews !== "boolean") {
     throw new ApiError(
@@ -131,7 +181,7 @@ function validateOpenProjectConnectionState(
       ErrCode.BadValue,
     );
   }
-  let { events } = state as Partial<OpenProjectConnectionState>;
+  let { events, anchors } = state as Partial<OpenProjectConnectionState>;
   events = events ?? ["work_package:created", "work_package:updated"];
   if (events.find((ev) => !JiraAllowedEvents.includes(ev))?.length) {
     throw new ApiError(
@@ -139,7 +189,50 @@ function validateOpenProjectConnectionState(
       ErrCode.BadValue,
     );
   }
-  return { url, commandPrefix, events, priority, showUrlPreviews };
+  anchors = anchors === undefined ? [] : anchors;
+  if (
+    !Array.isArray(anchors) ||
+    anchors.some((event) => event !== "work_package:created")
+  ) {
+    throw new ApiError(
+      "'anchors' can only contain work_package:created",
+      ErrCode.BadValue,
+    );
+  }
+  return {
+    url,
+    commandPrefix,
+    events,
+    anchors,
+    priority,
+    showUrlPreviews,
+    completionStatusOptionId,
+  };
+}
+
+async function validateCompletionStatusOption(
+  tokenStore: UserTokenStore,
+  userId: string,
+  completionStatusOptionId: string,
+): Promise<void> {
+  const client = await tokenStore.getOpenProjectForUser(userId);
+  if (!client) {
+    throw new ApiError(
+      "User is not authenticated with OpenProject",
+      ErrCode.ForbiddenUser,
+    );
+  }
+
+  const statuses = await client.getStatuses();
+  const status = statuses.find(
+    (candidate) => String(candidate.id) === completionStatusOptionId,
+  );
+  if (!status || !status.isClosed) {
+    throw new ApiError(
+      "completionStatusOptionId must identify a closed OpenProject status",
+      ErrCode.BadValue,
+    );
+  }
 }
 
 const log = new Logger("OpenProjectConnection");
@@ -152,26 +245,162 @@ export class OpenProjectConnection
   extends CommandConnection<OpenProjectConnectionState>
   implements IConnection
 {
+  /** Route OpenProject commands once across all project connections in the room. */
+  public get roomMessageRouter(): RoomMessageRouter {
+    return OpenProjectConnection.messageRouter;
+  }
+
+  public override async onMessageEvent(
+    ev: CommandMatrixEvent<MatrixMessageContent>,
+    checkPermission: PermissionCheckFn,
+    parentEvent?: RoomEvent<IJsonType>,
+    route?: OpenProjectCommandRoute<OpenProjectConnection>,
+  ): Promise<boolean> {
+    let replyEvent = parentEvent;
+    const replyEventId =
+      ev.content["m.relates_to"]?.["m.in_reply_to"]?.event_id;
+    if (!replyEvent && replyEventId && !route) {
+      try {
+        // New-style Matrix replies carry only the event ID; resolve the
+        // work package message before the command parser reads its metadata.
+        replyEvent = await this.intent.underlyingClient.getEvent(
+          this.roomId,
+          replyEventId,
+        );
+      } catch (ex) {
+        log.warn(`Could not look up OpenProject reply ${replyEventId}`, ex);
+      }
+    }
+
+    const selected =
+      route ??
+      resolveOpenProjectCommand(
+        [this],
+        ev.content.body,
+        getProjectIdFromReplyContent(replyEvent?.content),
+      );
+    if (selected?.connection !== this) {
+      return false;
+    }
+    const normalizedBody = normalizeAssignmentMention(ev.content);
+    return super.onMessageEvent(
+      {
+        ...ev,
+        content: {
+          ...ev.content,
+          body: normalizedBody,
+        },
+      },
+      checkPermission,
+      replyEvent,
+      {
+        ...selected,
+        commandText: normalizedBody.slice(selected.prefix.length).trimStart(),
+      },
+    );
+  }
+
+  /** The full command prefix configured for this project. */
+  public get routingPrefix(): string {
+    return this.commandPrefix.trimEnd();
+  }
+
+  protected override get helpCommandPrefix(): string {
+    return this.state.commandPrefix
+      ? this.commandPrefix
+      : `${this.defaultCommandPrefix} <projectId> `;
+  }
+
+  protected override get helpShorthandPrefix(): string {
+    return `${this.routingPrefix.split(COMMAND_PREFIX_WORD_SEPARATOR_REGEX, 1)[0]} `;
+  }
+
   static readonly CanonicalEventType =
     "org.matrix.matrix-hookshot.openproject.project";
 
   static readonly EventTypes = [OpenProjectConnection.CanonicalEventType];
   static readonly ServiceCategory = ConnectionType.OpenProject;
   static botCommands: BotCommands;
-  static helpMessage: (cmdPrefix?: string) => MatrixMessageContent;
+  static helpMessage: HelpFunction;
 
-  static projectIdFromUrl(url: URL): number {
-    const id = parseInt(/\/projects\/(\d+)\/?/.exec(url.pathname)?.[1] ?? "");
-    if (isNaN(id)) {
-      throw Error("URL for project doesnt contain a project ID");
+  private static readonly messageRouter: RoomMessageRouter = {
+    async getMessageHandler(connections, event, parentEvent) {
+      // All connections in this group expose this same router instance.
+      const projects = connections as OpenProjectConnection[];
+      const firstProject = projects[0];
+      if (!firstProject) return undefined;
+
+      let replyEvent = parentEvent;
+      const replyEventId =
+        event.content["m.relates_to"]?.["m.in_reply_to"]?.event_id;
+      if (!replyEvent && replyEventId) {
+        try {
+          replyEvent = (
+            await firstProject.intent.underlyingClient.getEvent(
+              firstProject.roomId,
+              replyEventId,
+            )
+          ).raw;
+        } catch (ex) {
+          log.warn(`Could not look up OpenProject reply ${replyEventId}`, ex);
+        }
+      }
+
+      const route = resolveOpenProjectCommand(
+        projects,
+        event.content.body,
+        getProjectIdFromReplyContent(replyEvent?.content),
+      );
+      if (!route) return undefined;
+      return {
+        connection: route.connection,
+        handle: (checkPermission) =>
+          route.connection.onMessageEvent(
+            event,
+            checkPermission,
+            replyEvent,
+            route,
+          ),
+      };
+    },
+  };
+
+  /** Parse a project URL under the configured OpenProject installation. */
+  static parseOpenProjectUrl(
+    value: string,
+    baseUrl: URL,
+  ): { projectId: number; canonicalUrl: string } {
+    const url = new URL(value);
+    if (
+      url.origin !== baseUrl.origin ||
+      !url.pathname.startsWith(baseUrl.pathname)
+    ) {
+      throw new Error(
+        "Project URL is outside the configured OpenProject instance",
+      );
     }
-    return id;
+    const relativePath = url.pathname.slice(baseUrl.pathname.length);
+    const match = /^projects\/(\d+)(?:\/|$)/.exec(relativePath);
+    const projectId = Number(match?.[1]);
+    if (!match || !Number.isSafeInteger(projectId) || projectId < 1) {
+      throw new Error("URL does not contain a valid OpenProject project ID");
+    }
+    return {
+      projectId,
+      canonicalUrl: new URL(`projects/${projectId}`, baseUrl).href,
+    };
+  }
+
+  static projectIdFromUrl(url: URL, baseUrl: URL): number {
+    return OpenProjectConnection.parseOpenProjectUrl(url.href, baseUrl)
+      .projectId;
   }
 
   static async assertUserHasAccessToProject(
     tokenStore: UserTokenStore,
     userId: string,
     urlStr: string,
+    baseUrl: URL,
   ) {
     const url = new URL(urlStr);
     const client = await tokenStore.getOpenProjectForUser(userId);
@@ -181,7 +410,7 @@ export class OpenProjectConnection
         ErrCode.ForbiddenUser,
       );
     }
-    const projectId = OpenProjectConnection.projectIdFromUrl(url);
+    const projectId = OpenProjectConnection.projectIdFromUrl(url, baseUrl);
     if (!projectId) {
       throw new ApiError(
         "URL did not contain a valid project id",
@@ -192,7 +421,7 @@ export class OpenProjectConnection
       // Need to check that the user can access this.
       const project = await client.getProject(projectId);
       return project;
-    } catch (ex) {
+    } catch {
       throw new ApiError(
         "Requested project was not found",
         ErrCode.ForbiddenUser,
@@ -204,7 +433,15 @@ export class OpenProjectConnection
     roomId: string,
     userId: string,
     data: Record<string, unknown>,
-    { as, intent, tokenStore, config, storage }: ProvisionConnectionOpts,
+    {
+      as,
+      tokenStore,
+      config,
+      storage,
+      getBotUserForService,
+      isBotUserInRoom,
+      timelineManager,
+    }: ProvisionConnectionOpts,
   ) {
     if (!config.openProject) {
       throw new ApiError(
@@ -216,10 +453,42 @@ export class OpenProjectConnection
       data,
       config.openProject.baseURL,
     );
+    validData.url = OpenProjectConnection.parseOpenProjectUrl(
+      validData.url,
+      config.openProject.baseURL,
+    ).canonicalUrl;
+    const integrationBot = getBotUserForService?.(
+      OpenProjectConnection.ServiceCategory,
+    );
+    if (!integrationBot || !isBotUserInRoom) {
+      throw new ApiError(
+        "No selected OpenProject bot is available for this room",
+        ErrCode.NotInRoom,
+      );
+    }
+    if (!isBotUserInRoom(roomId, integrationBot.userId)) {
+      throw new ApiError(
+        `The selected OpenProject bot ${integrationBot.userId} is not joined to this room`,
+        ErrCode.NotInRoom,
+      );
+    }
+    const intent = integrationBot.intent;
     log.info(
       `Attempting to provisionConnection for ${roomId} ${validData.url} on behalf of ${userId}`,
     );
-    await this.assertUserHasAccessToProject(tokenStore, userId, validData.url);
+    await this.assertUserHasAccessToProject(
+      tokenStore,
+      userId,
+      validData.url,
+      config.openProject.baseURL,
+    );
+    if (validData.completionStatusOptionId !== undefined) {
+      await validateCompletionStatusOption(
+        tokenStore,
+        userId,
+        validData.completionStatusOptionId,
+      );
+    }
     const connection = new OpenProjectConnection(
       roomId,
       as,
@@ -230,8 +499,14 @@ export class OpenProjectConnection
       tokenStore,
       storage,
       config.messaging,
+      timelineManager,
     );
-    await new OpenProjectGrantChecker(as, tokenStore).grantConnection(roomId, {
+    await new OpenProjectGrantChecker(
+      as,
+      intent,
+      tokenStore,
+      config.openProject.baseURL,
+    ).grantConnection(roomId, {
       url: validData.url,
     });
     await intent.underlyingClient.sendStateEvent(
@@ -249,7 +524,14 @@ export class OpenProjectConnection
   static createConnectionForState(
     roomId: string,
     state: StateEvent<Record<string, unknown>>,
-    { config, as, intent, tokenStore, storage }: InstantiateConnectionOpts,
+    {
+      config,
+      as,
+      intent,
+      tokenStore,
+      storage,
+      timelineManager,
+    }: InstantiateConnectionOpts,
   ) {
     if (!config.openProject) {
       throw Error("OpenProject is not configured");
@@ -268,6 +550,7 @@ export class OpenProjectConnection
       tokenStore,
       storage,
       config.messaging,
+      timelineManager,
     );
   }
 
@@ -312,15 +595,19 @@ export class OpenProjectConnection
   }
 
   public interestedInProject(project: number) {
-    if (this.projectId === project) {
-      return true;
-    }
-    return false;
+    // Removal stops timeline work before its storage cleanup can complete.
+    return !this.timelineRemoved && this.projectId === project;
   }
 
   public readonly url: URL;
   public readonly projectId: number;
+  /** The bot whose intent handles this connection's Matrix traffic. */
+  public readonly botUserId: string;
   private readonly grantChecker: OpenProjectGrantChecker;
+  private readonly timelineCommandService: OpenProjectTimelineCommandService;
+  private readonly workPackageCommandService: OpenProjectWorkPackageCommandService;
+  private readonly webhookHandler: OpenProjectWebhookHandler;
+  private timelineRemoved = false;
 
   constructor(
     roomId: string,
@@ -332,6 +619,7 @@ export class OpenProjectConnection
     private readonly tokenStore: UserTokenStore,
     private readonly storage: IBridgeStorageProvider,
     msgConfig: BridgeConfigMessaging,
+    private readonly timelineManager = new TimelineManager(),
   ) {
     super(
       roomId,
@@ -346,9 +634,55 @@ export class OpenProjectConnection
       "!openproject",
       "openproject",
     );
-    this.grantChecker = new OpenProjectGrantChecker(as, tokenStore);
+    this.botUserId = intent.userId;
+    this.grantChecker = new OpenProjectGrantChecker(
+      as,
+      intent,
+      tokenStore,
+      config.baseURL,
+    );
     this.url = new URL(state.url);
-    this.projectId = OpenProjectConnection.projectIdFromUrl(this.url);
+    this.projectId = OpenProjectConnection.projectIdFromUrl(
+      this.url,
+      config.baseURL,
+    );
+    this.timelineCommandService = new OpenProjectTimelineCommandService({
+      connectionId: this.connectionId,
+      projectId: this.projectId,
+      baseURL: this.config.baseURL,
+      storage: this.storage,
+      tokenStore: this.tokenStore,
+      runTimelineTransition: (workPackageId, transition) =>
+        this.runTimelineTransition(workPackageId, transition),
+      sendEvent: (body, content, options) =>
+        this.sendEvent(body, content, options),
+    });
+    this.workPackageCommandService = new OpenProjectWorkPackageCommandService(
+      {
+        projectId: this.projectId,
+        baseURL: this.config.baseURL,
+        tokenStore: this.tokenStore,
+        getCompletionStatusOptionId: () => this.state.completionStatusOptionId,
+        interestedInProject: (projectId) => this.interestedInProject(projectId),
+        getWorkPackageIDFromReply: (reply) =>
+          this.getWorkPackageIDFromReply(reply),
+      },
+      new OpenProjectEligibilityService(tokenStore),
+    );
+    this.webhookHandler = new OpenProjectWebhookHandler({
+      connectionId: this.connectionId,
+      roomId: this.roomId,
+      projectId: this.projectId,
+      baseURL: this.config.baseURL,
+      storage: this.storage,
+      isAnchorEnabled: (eventName) => this.state.anchors.includes(eventName),
+      isInterestedInHookEvent: (eventName) =>
+        this.isInterestedInHookEvent(eventName),
+      runTimelineTransition: (workPackageId, transition) =>
+        this.runTimelineTransition(workPackageId, transition),
+      sendEvent: (body, content, options) =>
+        this.sendEvent(body, content, options),
+    });
   }
 
   public isInterestedInStateEvent(eventType: string, stateKey: string) {
@@ -372,6 +706,20 @@ export class OpenProjectConnection
     );
   }
 
+  private runTimelineTransition<T>(
+    workPackageId: number,
+    transition: () => Promise<T>,
+  ): Promise<T | undefined> {
+    if (this.timelineRemoved) {
+      return Promise.resolve(undefined);
+    }
+    return this.timelineManager.runTransition(
+      this.connectionId,
+      workPackageId,
+      transition,
+    );
+  }
+
   public async onStateUpdate(stateEv: HookshotMatrixEvent<unknown>) {
     // Check the grant against the *new* state, as the update may change the project.
     const newState = this.validateConnectionState(stateEv.content);
@@ -386,112 +734,94 @@ export class OpenProjectConnection
   public async onWorkPackageCreated(
     data: OpenProjectWebhookPayloadWorkPackage,
   ) {
-    if (!this.isInterestedInHookEvent("work_package:created")) {
-      return;
-    }
-    log.info(
-      `onWorkPackageCreated ${this.roomId} ${this.projectId} ${data.work_package.id}`,
-    );
-
-    const creator = data.work_package._embedded.author;
-    if (!creator) {
-      throw Error("No creator field");
-    }
-    const extraData = formatWorkPackageForMatrix(
-      data.work_package,
-      this.config.baseURL,
-    );
-    const content = `${creator.name} created a new work package [${data.work_package.id}](${extraData["org.matrix.matrix-hookshot.openproject.work_package"].url}): "${data.work_package.subject}"`;
-    await this.sendEvent(content, extraData);
-    await this.storage.setOpenProjectWorkPackageState(
-      workPackageToCacheState(data.work_package),
-      data.work_package.id,
-    );
+    return this.webhookHandler.onWorkPackageCreated(data);
   }
 
   public async onWorkPackageUpdated(
     data: OpenProjectWebhookPayloadWorkPackage,
   ) {
-    log.info(
-      `onWorkPackageUpdated ${this.roomId} ${this.projectId} ${data.work_package.id}`,
-    );
-
-    const previousState = await this.storage.getOpenProjectWorkPackageState(
-      data.work_package._embedded.project.id,
-      data.work_package.id,
-    );
-
-    // Detect what changed.
-    let changeStatement = "updated work package";
-    let postfix;
-    let hookEvent: OpenProjectEventsNames = "work_package:updated";
-    let diffSet: ReturnType<typeof formatWorkPackageDiff> | undefined;
-    if (previousState) {
-      diffSet = formatWorkPackageDiff(previousState, data.work_package);
-      if (diffSet) {
-        hookEvent = diffSet.eventKind;
-        postfix = diffSet.postfix;
-        if (diffSet.changes.length === 1) {
-          changeStatement = diffSet.changes[0];
-        } else {
-          postfix = `  - ${diffSet.changes.join("\n  - ")}`;
-        }
-      }
-    }
-
-    await this.storage.setOpenProjectWorkPackageState(
-      workPackageToCacheState(data.work_package),
-      data.work_package.id,
-    );
-
-    if (previousState && !diffSet) {
-      return;
-    }
-
-    if (!this.isInterestedInHookEvent(hookEvent ?? "work_package:updated")) {
-      return;
-    }
-    const creator = data.work_package._embedded.author;
-    if (!creator) {
-      throw Error("No creator field");
-    }
-    const extraData = formatWorkPackageForMatrix(
-      data.work_package,
-      this.config.baseURL,
-    );
-    const content = `**${creator.name}** ${changeStatement} for [${data.work_package.id}](${extraData["org.matrix.matrix-hookshot.openproject.work_package"].url}): "${data.work_package.subject}"`;
-
-    await this.sendEvent(content + (postfix ?? ""), extraData, {
-      inline: false,
-    });
+    return this.webhookHandler.onWorkPackageUpdated(data);
   }
 
   public getWorkPackageIDFromReply(
     reply?: MatrixEvent<unknown>,
   ): number | undefined {
-    if (!reply) {
-      return undefined;
-    }
-    const replyContent = reply?.content as OpenProjectWorkPackageMatrixEvent;
-    if (
-      reply.type !== "m.room.message" ||
-      !replyContent["org.matrix.matrix-hookshot.openproject.project"]?.id ||
-      !replyContent["org.matrix.matrix-hookshot.openproject.work_package"]?.id
-    ) {
+    return getWorkPackageIdFromReply(reply, this.projectId);
+  }
+
+  /** Add the current OpenProject package as an active timeline anchor. */
+  @botCommand("timeline add", {
+    help: "Add a work package to the timeline",
+    helpUsages: [
+      { args: ["<workPackageId>"] },
+      { args: [], note: "reply to a work package", prefix: "global" },
+    ],
+    includeUserId: true,
+    includeReply: true,
+    runOnGlobalPrefix: true,
+  })
+  public async commandTimelineAdd(
+    userId: string,
+    replyOrWorkPackageId?: MatrixEvent<unknown> | string,
+    workPackageIdArgument?: string,
+  ) {
+    return this.timelineCommandService.addTimelineWorkPackage(
+      userId,
+      this.resolveTimelineWorkPackageId(
+        replyOrWorkPackageId,
+        workPackageIdArgument,
+      ),
+    );
+  }
+
+  /** Remove a work package's active anchor without changing its OpenProject status. */
+  @botCommand("timeline remove", {
+    help: "Remove a work package from the timeline",
+    helpUsages: [
+      { args: ["<workPackageId>"] },
+      {
+        args: [],
+        note: "reply to a work package",
+        prefix: "global",
+      },
+    ],
+    includeReply: true,
+    runOnGlobalPrefix: true,
+  })
+  public async commandTimelineRemove(
+    replyOrWorkPackageId?: MatrixEvent<unknown> | string,
+    workPackageIdArgument?: string,
+  ) {
+    return this.timelineCommandService.removeTimelineWorkPackage(
+      this.resolveTimelineWorkPackageId(
+        replyOrWorkPackageId,
+        workPackageIdArgument,
+      ),
+    );
+  }
+
+  private resolveTimelineWorkPackageId(
+    replyOrWorkPackageId?: MatrixEvent<unknown> | string,
+    workPackageIdArgument?: string,
+  ): string {
+    const reply =
+      typeof replyOrWorkPackageId === "string"
+        ? undefined
+        : replyOrWorkPackageId;
+    const explicitWorkPackageId =
+      typeof replyOrWorkPackageId === "string"
+        ? replyOrWorkPackageId
+        : workPackageIdArgument;
+    const workPackageId =
+      explicitWorkPackageId ??
+      this.getWorkPackageIDFromReply(reply)?.toString();
+    if (workPackageId === undefined) {
       throw new CommandError(
-        "Did not reference a hookshot event",
-        "You must reply to a work package message when running this command.",
+        "No work package ID provided",
+        "Provide a work package ID or reply to a work package message.",
       );
     }
-    if (
-      replyContent["org.matrix.matrix-hookshot.openproject.project"].id !==
-      this.projectId
-    ) {
-      // This is not us.
-      return;
-    }
-    return replyContent["org.matrix.matrix-hookshot.openproject.work_package"]
-      .id;
+    return workPackageId;
   }
 
   @botCommand("create", {
@@ -508,69 +838,25 @@ export class OpenProjectConnection
     subject: string,
     cmdDescription?: string,
   ) {
-    const client = await this.tokenStore.getOpenProjectForUser(userId);
-    if (!client) {
-      throw new NotLoggedInError();
-    }
-    let finalDescription: string | undefined;
-    if (reply) {
-      if (reply.type !== "m.room.message") {
-        throw new CommandError(
-          "Reply was not a m.room.message",
-          "You can only use textual events as work package descriptions.",
-        );
-      }
-      const replyContent = reply.content as MessageEventContent;
-      if (!replyContent.body?.trim()) {
-        throw new CommandError(
-          "Source message had no body",
-          "This event has no content and cannot be used.",
-        );
-      }
-      if (cmdDescription) {
-        finalDescription = `${cmdDescription}\n\n${replyContent.body}`;
-      } else {
-        finalDescription = replyContent.body;
-      }
-    } else {
-      finalDescription = cmdDescription;
-    }
-    const allTypes = await client.getTypesInProject(this.projectId);
-    const foundType = allTypes.find(
-      (t) => t.name.toLowerCase() === type.toLowerCase(),
-    );
-    if (!foundType) {
-      throw new CommandError(
-        "Type not understood",
-        `Work package type not known. You can use ${allTypes.map((t) => (t.name.includes(" ") ? `"${t.name}"` : t.name)).join(", ")}`,
-      );
-    }
-    const workPackage = await client.createWorkPackage(
-      this.projectId,
-      foundType,
+    return this.workPackageCommandService.createWorkPackage(
+      userId,
+      reply,
+      type,
       subject,
-      finalDescription,
+      cmdDescription,
     );
-    await this.storage.setOpenProjectWorkPackageState(
-      workPackageToCacheState(workPackage),
-      workPackage.id,
-    );
-    if (this.state.events.includes("work_package:created")) {
-      // Don't send an event if we're going to anyway.
-      return;
-    }
-
-    const extraData = formatWorkPackageForMatrix(
-      workPackage,
-      this.config.baseURL,
-    );
-    const content = `${workPackage._embedded.author.name} created a new work package [${workPackage.id}](${extraData["org.matrix.matrix-hookshot.openproject.work_package"].url}): "${workPackage.subject}"`;
-    await this.sendEvent(content, extraData);
   }
 
   @botCommand("close", {
     help: "Close a work package",
-    optionalArgs: ["workPackageId", "description"],
+    helpUsages: [
+      { args: ["<workPackageId>", "[comment]"] },
+      {
+        args: ["[comment]"],
+        note: "reply to a work package",
+        prefix: "global",
+      },
+    ],
     includeUserId: true,
     includeReply: true,
     // We allow uses to call global for shorthand replies.
@@ -582,72 +868,24 @@ export class OpenProjectConnection
     workPackageIdOrComment?: string,
     comment?: string,
   ) {
-    const client = await this.tokenStore.getOpenProjectForUser(userId);
-    if (!client) {
-      throw new NotLoggedInError();
-    }
-    let finalComment: string | undefined;
-    let workPackageId;
-    const replyWp = this.getWorkPackageIDFromReply(reply);
-    if (replyWp) {
-      workPackageId = replyWp;
-      finalComment = workPackageIdOrComment;
-    } else if (workPackageIdOrComment) {
-      workPackageId = parseInt(workPackageIdOrComment);
-      finalComment = comment;
-    } else {
-      throw new CommandError(
-        "No ID provided",
-        "You must provide a work package ID",
-      );
-    }
-    if (isNaN(workPackageId)) {
-      throw new CommandError(
-        "Invalid work package ID",
-        "Work Package ID must be a valid number",
-      );
-    }
-
-    // TODO: Cache this.
-    const validStatuses = await client.getStatuses();
-    // Prefer the "closed" status, but if that fails then we'll just use whatever status is used for closed.
-    const closedStatus =
-      validStatuses.find((s) => s.name.toLowerCase() === "closed") ??
-      validStatuses.find((s) => s.isClosed);
-
-    if (!closedStatus) {
-      throw new CommandError(
-        "No closed status on OpenProject",
-        "This instance doesn't have a closed status, so the work package cannot be closed.",
-      );
-    }
-
-    const workPackage = await client.updateWorkPackage(workPackageId, {
-      _links: {
-        status: {
-          href: closedStatus?._links.self.href,
-        },
-      },
-    });
-    if (finalComment) {
-      await client.addWorkPackageComment(workPackageId, finalComment);
-    }
-    if (this.state.events.includes("work_package:updated")) {
-      // Don't send an event if we're going to anyway.
-      return;
-    }
-
-    const extraData = formatWorkPackageForMatrix(
-      workPackage,
-      this.config.baseURL,
+    return this.workPackageCommandService.closeWorkPackage(
+      userId,
+      reply,
+      workPackageIdOrComment,
+      comment,
     );
-    const content = `${workPackage._embedded.author.name} closed work package [${workPackage.id}](${extraData["org.matrix.matrix-hookshot.openproject.work_package"].url}): "${workPackage.subject}"`;
-    await this.sendEvent(content, extraData);
   }
 
   @botCommand("priority", {
     help: "Set the priority for a work package",
-    optionalArgs: ["workPackageId", "priority"],
+    helpUsages: [
+      { args: ["<workPackageId>", "<priority>"] },
+      {
+        args: ["<priority>"],
+        note: "reply to a work package",
+        prefix: "global",
+      },
+    ],
     includeUserId: true,
     includeReply: true,
     // We allow uses to call global for shorthand replies.
@@ -659,148 +897,24 @@ export class OpenProjectConnection
     workPackageIdOrPriority?: string,
     priority?: string,
   ) {
-    const client = await this.tokenStore.getOpenProjectForUser(userId);
-    if (!client) {
-      throw new NotLoggedInError();
-    }
-    let finalPriority: string | undefined;
-    let workPackageId;
-    const replyWp = this.getWorkPackageIDFromReply(reply);
-    if (replyWp) {
-      workPackageId = replyWp;
-      finalPriority = workPackageIdOrPriority;
-    } else if (workPackageIdOrPriority) {
-      workPackageId = parseInt(workPackageIdOrPriority);
-      finalPriority = priority;
-    } else {
-      throw new CommandError(
-        "No ID provided",
-        "You must provide a work package ID",
-      );
-    }
-    if (isNaN(workPackageId)) {
-      throw new CommandError(
-        "Invalid work package ID",
-        "Work Package ID must be a valid number",
-      );
-    }
-    const priorities = await client.getPriorities();
-    if (!finalPriority) {
-      throw new CommandError(
-        "Priority not provided",
-        `Priority not provided. You can use ${priorities.map((t) => (t.name.includes(" ") ? `"${t.name}"` : t.name)).join(", ")}`,
-      );
-    }
-
-    // Prefer the "closed" status, but if that fails then we'll just use whatever status is used for closed.
-    const priorityRef =
-      finalPriority &&
-      (await client.getPriorities()).find(
-        (s) => s.name.toLowerCase() === finalPriority?.toLowerCase(),
-      );
-
-    if (!priorityRef) {
-      throw new CommandError(
-        "Priority not understood",
-        `Priority not understood. You can use ${priorities.map((t) => (t.name.includes(" ") ? `"${t.name}"` : t.name)).join(", ")}`,
-      );
-    }
-
-    const workPackage = await client.updateWorkPackage(workPackageId, {
-      _links: {
-        priority: {
-          href: priorityRef?._links.self.href,
-        },
-      },
-    });
-  }
-
-  public async helperChangeWorkPackageUser(
-    field: "assignee" | "responsible",
-    userId: string,
-    reply: MatrixEvent<unknown> | undefined,
-    workPackageIdOrUser?: string,
-    providedUser?: string,
-  ) {
-    const client = await this.tokenStore.getOpenProjectForUser(userId);
-    if (!client) {
-      throw new NotLoggedInError();
-    }
-    let assigneeName: string | undefined;
-    let workPackageId;
-    const replyWp = this.getWorkPackageIDFromReply(reply);
-    if (replyWp) {
-      workPackageId = replyWp;
-      assigneeName = workPackageIdOrUser;
-    } else if (workPackageIdOrUser) {
-      workPackageId = parseInt(workPackageIdOrUser);
-      assigneeName = providedUser;
-    } else {
-      throw new CommandError(
-        "No ID provided",
-        "You must provide a work package ID",
-      );
-    }
-    if (isNaN(workPackageId)) {
-      throw new CommandError(
-        "Invalid work package ID",
-        "Work Package ID must be a valid number",
-      );
-    }
-
-    let userHref: { href: string | null };
-
-    if (assigneeName) {
-      if (["none", "unset"].includes(assigneeName.toLowerCase())) {
-        userHref = { href: null };
-      } else {
-        try {
-          const matrixId = new UserID(assigneeName);
-          const userClient = await this.tokenStore.getOpenProjectForUser(
-            matrixId.toString(),
-          );
-          if (!userClient) {
-            throw new CommandError(
-              "Invalid user",
-              "Matrix user does not map to a OpenProject user",
-            );
-          }
-          userHref = (await userClient.getIdentity())._links.self;
-        } catch (ex) {
-          if (ex instanceof CommandError) {
-            throw ex;
-          }
-          // Not a matrix ID
-          const foundUser = await client.searchForUserInProject(
-            this.projectId,
-            assigneeName,
-          );
-          if (!foundUser) {
-            throw new CommandError(
-              "Invalid user",
-              "Could not find a user by that name",
-            );
-          }
-          userHref = foundUser;
-        }
-      }
-    } else {
-      // Self assign.
-      userHref = (await client.getIdentity())._links.self;
-    }
-
-    await client.updateWorkPackage(workPackageId, {
-      _links: {
-        [field]: {
-          href: userHref.href,
-        },
-      },
-    });
+    return this.workPackageCommandService.setPriority(
+      userId,
+      reply,
+      workPackageIdOrPriority,
+      priority,
+    );
   }
 
   @botCommand("assign", {
     help: "Assign a work package to a new user (use 'unset' to remove)",
-    optionalArgs: ["workPackageId", "assignee"],
+    helpUsages: [
+      { args: ["<workPackageId>", "[user]"] },
+      {
+        args: ["[user]"],
+        note: "reply to a work package",
+        prefix: "global",
+      },
+    ],
     includeUserId: true,
     includeReply: true,
     // We allow uses to call global for shorthand replies.
@@ -811,19 +925,28 @@ export class OpenProjectConnection
     reply: MatrixEvent<unknown> | undefined,
     workPackageIdOrAssignee?: string,
     cliAssignee?: string,
+    ...additionalAssigneeParts: string[]
   ) {
-    return this.helperChangeWorkPackageUser(
+    return this.workPackageCommandService.changeWorkPackageUser(
       "assignee",
       userId,
       reply,
       workPackageIdOrAssignee,
       cliAssignee,
+      ...additionalAssigneeParts,
     );
   }
 
   @botCommand("responsible", {
     help: "Assign a responsible user to a work package (use 'unset' to remove)",
-    optionalArgs: ["workPackageId", "responsibleUser"],
+    helpUsages: [
+      { args: ["<workPackageId>", "[user]"] },
+      {
+        args: ["[user]"],
+        note: "reply to a work package",
+        prefix: "global",
+      },
+    ],
     includeUserId: true,
     includeReply: true,
     // We allow uses to call global for shorthand replies.
@@ -834,13 +957,15 @@ export class OpenProjectConnection
     reply: MatrixEvent<unknown> | undefined,
     workPackageIdOrAssignee?: string,
     cliAssignee?: string,
+    ...additionalAssigneeParts: string[]
   ) {
-    return this.helperChangeWorkPackageUser(
+    return this.workPackageCommandService.changeWorkPackageUser(
       "responsible",
       userId,
       reply,
       workPackageIdOrAssignee,
       cliAssignee,
+      ...additionalAssigneeParts,
     );
   }
 
@@ -863,18 +988,40 @@ export class OpenProjectConnection
     };
   }
 
+  /** Delete this connection's anchors and activity snapshots after transitions. */
+  public async cleanupTimelineState(): Promise<void> {
+    this.timelineRemoved = true;
+    await this.timelineManager.runConnectionTransition(
+      this.connectionId,
+      async () => {
+        await Promise.all([
+          this.storage.deleteOpenProjectAnchorStates(this.connectionId),
+          this.storage.deleteOpenProjectActivityStates(this.connectionId),
+        ]);
+      },
+    );
+  }
+
   public async onRemove() {
     log.info(`Removing ${this.toString()} for ${this.roomId}`);
+    const wasTimelineRemoved = this.timelineRemoved;
+    this.timelineRemoved = true;
+    try {
+      // Keep the active anchors and grant if Matrix cannot disable the connection.
+      await removeConnectionState(
+        this.intent.underlyingClient,
+        this.roomId,
+        this.stateKey,
+        OpenProjectConnection,
+      );
+    } catch (error) {
+      this.timelineRemoved = wasTimelineRemoved;
+      throw error;
+    }
+    await this.cleanupTimelineState();
     await this.grantChecker.ungrantConnection(this.roomId, {
       url: this.state.url,
     });
-    // Do a sanity check that the event exists.
-    await removeConnectionState(
-      this.intent.underlyingClient,
-      this.roomId,
-      this.stateKey,
-      OpenProjectConnection,
-    );
   }
 
   public async migrateToNewRoom(newRoomId: string): Promise<void> {
@@ -906,6 +1053,17 @@ export class OpenProjectConnection
       throw new ApiError(
         "Project URL cannot be changed. Create a new connection instead.",
         ErrCode.UnsupportedOperation,
+      );
+    }
+    if (
+      validatedConfig.completionStatusOptionId !== undefined &&
+      validatedConfig.completionStatusOptionId !==
+        this.state.completionStatusOptionId
+    ) {
+      await validateCompletionStatusOption(
+        this.tokenStore,
+        userId,
+        validatedConfig.completionStatusOptionId,
       );
     }
     await this.intent.underlyingClient.sendStateEvent(
