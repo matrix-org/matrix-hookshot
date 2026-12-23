@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { ConnectionManager } from "../src/ConnectionManager";
 import { IConnection } from "../src/Connections";
+import { TimelineManager } from "../src/openproject/TimelineManager";
 import { AppserviceMock } from "./utils/AppserviceMock";
 
 const VICTIM_ROOM = "!victim:example.com";
@@ -56,6 +57,7 @@ function createManager(tombstones: Record<string, Tombstone>) {
     {} as never,
     {} as never,
     botUsersManager as never,
+    new TimelineManager(),
   );
   const migrateToNewRoom = vi.fn(async () => {});
   // The manager reads the service type from the connection's class.
