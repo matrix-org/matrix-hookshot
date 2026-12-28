@@ -22,7 +22,6 @@ jobs:
         with:
           node-version-file: .node-version
           cache: true
-      - run: pnpm install --frozen-lockfile
       - run: pnpm lint:storybook
       - run: pnpm --filter openproject-module lint:types
       - run: pnpm --filter openproject-module prepare
